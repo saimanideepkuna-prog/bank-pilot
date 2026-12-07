@@ -66,6 +66,8 @@ paths:
                   $ref: '#/components/schemas/Branch'
         '400':
           $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
 
   /officers:
     get:
@@ -93,6 +95,8 @@ paths:
                 type: array
                 items:
                   $ref: '#/components/schemas/Officer'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
 
   /bookings:
     post:
@@ -121,6 +125,8 @@ paths:
                 $ref: '#/components/schemas/Booking'
         '400':
           $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
         '409':
           description: Slot no longer available
           content:
@@ -157,6 +163,8 @@ paths:
                 $ref: '#/components/schemas/Feedback'
         '400':
           $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
 
 components:
   securitySchemes:
@@ -382,3 +390,12 @@ components:
           example:
             code: BAD_REQUEST
             message: Provide pinCode or latitude and longitude
+    Unauthorized:
+      description: Missing or invalid API key
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+          example:
+            code: UNAUTHORIZED
+            message: Missing or invalid API key

@@ -44,6 +44,8 @@ paths:
                 type: array
                 items:
                   $ref: '#/components/schemas/LoanProduct'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
 
   /loan-needs/analyze:
     post:
@@ -71,6 +73,8 @@ paths:
                 $ref: '#/components/schemas/NeedAnalysis'
         '400':
           $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
 
   /loan-applications:
     post:
@@ -99,6 +103,8 @@ paths:
                 $ref: '#/components/schemas/LoanApplication'
         '400':
           $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
         '404':
           description: Profile or product not found
           content:
@@ -124,6 +130,8 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/LoanApplication'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
         '404':
           $ref: '#/components/responses/NotFound'
         '409':
@@ -166,6 +174,8 @@ paths:
                 $ref: '#/components/schemas/Document'
         '400':
           $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
         '404':
           $ref: '#/components/responses/NotFound'
 
@@ -414,3 +424,12 @@ components:
           example:
             code: NOT_FOUND
             message: Application not found
+    Unauthorized:
+      description: Missing or invalid API key
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+          example:
+            code: UNAUTHORIZED
+            message: Missing or invalid API key
