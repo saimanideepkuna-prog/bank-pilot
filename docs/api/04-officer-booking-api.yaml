@@ -6,7 +6,7 @@ info:
     Requirement: Officer booking and consultation setup.
     Find nearby branches, match officers by product category, book a video or branch consultation,
     and submit feedback on AI guidance or consultations.
-    Demo only: no authentication.
+    Demo only: every call requires an x-api-key header issued by the Auth API.
 servers:
   - url: http://localhost:8080/api/v1
     description: Local demo server
@@ -15,6 +15,9 @@ tags:
   - name: Officers
   - name: Bookings
   - name: Feedback
+
+security:
+  - ApiKeyAuth: []
 
 paths:
   /branches:
@@ -156,6 +159,13 @@ paths:
           $ref: '#/components/responses/BadRequest'
 
 components:
+  securitySchemes:
+    ApiKeyAuth:
+      type: apiKey
+      in: header
+      name: x-api-key
+      description: API key issued by POST /auth/signup or POST /auth/login (Auth API). A missing or invalid key returns 401.
+
   schemas:
     LocationType:
       type: string

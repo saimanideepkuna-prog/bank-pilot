@@ -6,7 +6,7 @@ info:
     Requirement: AI assisted loan application.
     Customer describes a need (free text) and/or uploads documents; the system suggests a loan product,
     required documents and likely eligibility with explainable reasons.
-    Demo only: no authentication. AI output may be mocked by the backend.
+    Demo only: every call requires an x-api-key header issued by the Auth API. AI output may be mocked by the backend.
 
     Flow: create profile (Profile API) -> analyze need -> create application -> upload documents -> submit.
     Review, approval and disbursal are done by bank staff (out of scope); on DISBURSED the system sets
@@ -18,6 +18,9 @@ tags:
   - name: Loan Products
   - name: Need Analysis
   - name: Loan Applications
+
+security:
+  - ApiKeyAuth: []
 
 paths:
   /loan-products:
@@ -167,6 +170,13 @@ paths:
           $ref: '#/components/responses/NotFound'
 
 components:
+  securitySchemes:
+    ApiKeyAuth:
+      type: apiKey
+      in: header
+      name: x-api-key
+      description: API key issued by POST /auth/signup or POST /auth/login (Auth API). A missing or invalid key returns 401.
+
   parameters:
     ApplicationId:
       name: applicationId
