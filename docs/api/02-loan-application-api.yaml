@@ -1,0 +1,406 @@
+openapi: 3.0.3
+info:
+  title: BankPilot - AI Assisted Loan Application API
+  version: 1.0.0
+  description: |
+    Requirement: AI assisted loan application.
+    Customer describes a need (free text) and/or uploads documents; the system suggests a loan product,
+    required documents and likely eligibility with explainable reasons.
+    Demo only: no authentication. AI output may be mocked by the backend.
+
+    Flow: create profile (Profile API) -> analyze need -> create application -> upload documents -> submit.
+    Review, approval and disbursal are done by bank staff (out of scope); on DISBURSED the system sets
+    loanAccountNumber and adds a LOAN entry to the profile's linked-products.
+servers:
+  - url: http://localhost:8080/api/v1
+    description: Local demo server
+tags:
+  - name: Loan Products
+  - name: Need Analysis
+  - name: Loan Applications
+
+paths:
+  /loan-products:
+    get:
+      tags: [Loan Products]
+      summary: List loan products and policies
+      description: Product and policy database - eligibility, interest slabs, fees, prepayment and collateral.
+      operationId: listLoanProducts
+      parameters:
+        - name: category
+          in: query
+          required: false
+          schema:
+            $ref: '#/components/schemas/LoanCategory'
+      responses:
+        '200':
+          description: Loan products
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/LoanProduct'
+
+  /loan-needs/analyze:
+    post:
+      tags: [Need Analysis]
+      summary: Analyze a customer's financial need
+      description: Returns suggested loan category/product, required documents and likely eligibility, with reasons.
+      operationId: analyzeLoanNeed
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AnalyzeNeedRequest'
+            example:
+              profileId: 3fa85f64-5717-4562-b3fc-2c963f66afa6
+              description: I need funds for a home renovation
+              monthlyIncome: 85000
+              requestedAmount: 800000
+      responses:
+        '200':
+          description: Analysis result
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/NeedAnalysis'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+
+  /loan-applications:
+    post:
+      tags: [Loan Applications]
+      summary: Create a loan application
+      description: Creates a draft application, typically pre-filled from the need analysis.
+      operationId: createLoanApplication
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreateLoanApplicationRequest'
+            example:
+              profileId: 3fa85f64-5717-4562-b3fc-2c963f66afa6
+              productId: PL-001
+              requestedAmount: 800000
+              tenureMonths: 36
+              purpose: Home renovation
+      responses:
+        '201':
+          description: Application created
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/LoanApplication'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '404':
+          description: Profile or product not found
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+              example:
+                code: NOT_FOUND
+                message: Profile not found
+
+  /loan-applications/{applicationId}/submit:
+    post:
+      tags: [Loan Applications]
+      summary: Submit a draft application for review
+      description: Moves status from DRAFT to SUBMITTED. Fails if required documents are not uploaded. Track progress with the status API.
+      operationId: submitLoanApplication
+      parameters:
+        - $ref: '#/components/parameters/ApplicationId'
+      responses:
+        '200':
+          description: Application submitted
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/LoanApplication'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          description: Application is not in DRAFT or required documents are missing
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+              example:
+                code: DOCUMENTS_MISSING
+                message: Missing documents - ADDRESS_PROOF
+
+  /loan-applications/{applicationId}/documents:
+    post:
+      tags: [Loan Applications]
+      summary: Upload a document for an application
+      description: Upload salary slip, bank statement, ID proof, etc. Validation result is available via the status API.
+      operationId: uploadDocument
+      parameters:
+        - $ref: '#/components/parameters/ApplicationId'
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              required: [documentType, file]
+              properties:
+                documentType:
+                  $ref: '#/components/schemas/DocumentType'
+                file:
+                  type: string
+                  format: binary
+      responses:
+        '201':
+          description: Document uploaded
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Document'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '404':
+          $ref: '#/components/responses/NotFound'
+
+components:
+  parameters:
+    ApplicationId:
+      name: applicationId
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+
+  schemas:
+    LoanCategory:
+      type: string
+      enum: [HOME, PERSONAL, BUSINESS, VEHICLE, EDUCATION]
+
+    DocumentType:
+      type: string
+      enum: [ID_PROOF, ADDRESS_PROOF, SALARY_SLIP, BANK_STATEMENT, OTHER]
+
+    LoanProduct:
+      type: object
+      properties:
+        productId:
+          type: string
+        name:
+          type: string
+        category:
+          $ref: '#/components/schemas/LoanCategory'
+        minAmount:
+          type: number
+        maxAmount:
+          type: number
+        interestRateFrom:
+          type: number
+          description: Annual interest rate (%) lower bound of slab.
+        interestRateTo:
+          type: number
+        processingFeePercent:
+          type: number
+        prepaymentTerms:
+          type: string
+        collateralRequired:
+          type: boolean
+        minMonthlyIncome:
+          type: number
+        requiredDocuments:
+          type: array
+          items:
+            $ref: '#/components/schemas/DocumentType'
+      example:
+        productId: PL-001
+        name: BankPilot Personal Loan
+        category: PERSONAL
+        minAmount: 50000
+        maxAmount: 2000000
+        interestRateFrom: 10.5
+        interestRateTo: 14.5
+        processingFeePercent: 1.5
+        prepaymentTerms: No charges after 6 months
+        collateralRequired: false
+        minMonthlyIncome: 25000
+        requiredDocuments: [ID_PROOF, ADDRESS_PROOF, SALARY_SLIP, BANK_STATEMENT]
+
+    AnalyzeNeedRequest:
+      type: object
+      required: [profileId, description]
+      description: Free-text need plus optional income and amount. Documents are uploaded later, against an application.
+      properties:
+        profileId:
+          type: string
+          format: uuid
+        description:
+          type: string
+        monthlyIncome:
+          type: number
+        requestedAmount:
+          type: number
+
+    NeedAnalysis:
+      type: object
+      properties:
+        suggestedCategory:
+          $ref: '#/components/schemas/LoanCategory'
+        suggestedProduct:
+          $ref: '#/components/schemas/LoanProduct'
+        requiredDocuments:
+          type: array
+          items:
+            $ref: '#/components/schemas/DocumentType'
+        eligibility:
+          type: string
+          enum: [LIKELY_ELIGIBLE, MAYBE_ELIGIBLE, NOT_ELIGIBLE]
+        estimatedOffer:
+          type: object
+          properties:
+            amount:
+              type: number
+            interestRate:
+              type: number
+            tenureMonths:
+              type: integer
+            emi:
+              type: number
+        reasons:
+          type: array
+          description: Explanation for the suggestion or decline.
+          items:
+            type: string
+      example:
+        suggestedCategory: PERSONAL
+        suggestedProduct:
+          productId: PL-001
+          name: BankPilot Personal Loan
+          category: PERSONAL
+        requiredDocuments: [ID_PROOF, ADDRESS_PROOF, SALARY_SLIP, BANK_STATEMENT]
+        eligibility: LIKELY_ELIGIBLE
+        estimatedOffer:
+          amount: 800000
+          interestRate: 11.5
+          tenureMonths: 36
+          emi: 26376.00
+        reasons:
+          - Need described as home renovation maps to a personal loan without collateral.
+          - Monthly income of 85000 exceeds product minimum of 25000.
+
+    CreateLoanApplicationRequest:
+      type: object
+      required: [profileId, productId, requestedAmount, tenureMonths]
+      properties:
+        profileId:
+          type: string
+          format: uuid
+        productId:
+          type: string
+        requestedAmount:
+          type: number
+        tenureMonths:
+          type: integer
+        purpose:
+          type: string
+
+    LoanApplication:
+      type: object
+      properties:
+        applicationId:
+          type: string
+          format: uuid
+        profileId:
+          type: string
+          format: uuid
+        productId:
+          type: string
+        requestedAmount:
+          type: number
+        tenureMonths:
+          type: integer
+        purpose:
+          type: string
+        status:
+          type: string
+          enum: [DRAFT, SUBMITTED, UNDER_REVIEW, APPROVED, REJECTED, DISBURSED]
+        loanAccountNumber:
+          type: string
+          nullable: true
+          description: Set on DISBURSED. Appears as productNumber (productType LOAN) in GET /profiles/{profileId}/linked-products.
+        requiredDocuments:
+          type: array
+          items:
+            $ref: '#/components/schemas/DocumentType'
+        createdAt:
+          type: string
+          format: date-time
+      example:
+        applicationId: 7c9e6679-7425-40de-944b-e07fc1f90ae7
+        profileId: 3fa85f64-5717-4562-b3fc-2c963f66afa6
+        productId: PL-001
+        requestedAmount: 800000
+        tenureMonths: 36
+        purpose: Home renovation
+        status: DRAFT
+        loanAccountNumber: null
+        requiredDocuments: [ID_PROOF, ADDRESS_PROOF, SALARY_SLIP, BANK_STATEMENT]
+        createdAt: "2026-12-07T10:20:00Z"
+
+    Document:
+      type: object
+      properties:
+        documentId:
+          type: string
+          format: uuid
+        applicationId:
+          type: string
+          format: uuid
+        documentType:
+          $ref: '#/components/schemas/DocumentType'
+        fileName:
+          type: string
+        validationStatus:
+          type: string
+          enum: [PENDING, VALID, INVALID, NEEDS_REVIEW]
+        uploadedAt:
+          type: string
+          format: date-time
+      example:
+        documentId: 1b4e28ba-2fa1-11d2-883f-0016d3cca427
+        applicationId: 7c9e6679-7425-40de-944b-e07fc1f90ae7
+        documentType: SALARY_SLIP
+        fileName: salary-nov-2026.pdf
+        validationStatus: PENDING
+        uploadedAt: "2026-12-07T10:25:00Z"
+
+    Error:
+      type: object
+      properties:
+        code:
+          type: string
+        message:
+          type: string
+
+  responses:
+    BadRequest:
+      description: Invalid request
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+          example:
+            code: BAD_REQUEST
+            message: description is required
+    NotFound:
+      description: Resource not found
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+          example:
+            code: NOT_FOUND
+            message: Application not found

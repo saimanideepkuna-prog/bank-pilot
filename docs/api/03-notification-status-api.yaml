@@ -1,0 +1,301 @@
+openapi: 3.0.3
+info:
+  title: BankPilot - Notifications and Status Tracking API
+  version: 1.0.0
+  description: |
+    Requirement: Notifications and status tracking.
+    Real-time application status with document validation results, priority/urgent flagging,
+    and policy-based notifications (EMI reminders, KYC renewal, document requests, status updates).
+    Demo only: no authentication.
+servers:
+  - url: http://localhost:8080/api/v1
+    description: Local demo server
+tags:
+  - name: Application Status
+  - name: Notifications
+
+paths:
+  /loan-applications/{applicationId}/status:
+    get:
+      tags: [Application Status]
+      summary: Get current status, document validation and next steps
+      description: applicationId is the id returned by POST /loan-applications (Loan Application API). Documents listed are those uploaded to that application.
+      operationId: getApplicationStatus
+      parameters:
+        - $ref: '#/components/parameters/ApplicationId'
+      responses:
+        '200':
+          description: Application status
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApplicationStatus'
+        '404':
+          $ref: '#/components/responses/NotFound'
+
+  /loan-applications/{applicationId}/priority:
+    put:
+      tags: [Application Status]
+      summary: Flag or unflag an application as urgent
+      description: Urgent applications get faster notifications and alternative suggestions (e.g. pre-approved top-up, overdraft).
+      operationId: setApplicationPriority
+      parameters:
+        - $ref: '#/components/parameters/ApplicationId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SetPriorityRequest'
+            example:
+              priority: URGENT
+              reason: Medical emergency
+              deadline: "2026-12-15"
+      responses:
+        '200':
+          description: Priority updated
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PriorityResult'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '404':
+          $ref: '#/components/responses/NotFound'
+
+  /profiles/{profileId}/notifications:
+    get:
+      tags: [Notifications]
+      summary: List notifications for a customer profile
+      description: profileId is the id returned by POST /profiles (Customer Profile API). Notifications with an applicationId relate to that loan application.
+      operationId: listNotifications
+      parameters:
+        - name: profileId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+        - name: unreadOnly
+          in: query
+          required: false
+          schema:
+            type: boolean
+            default: false
+        - name: type
+          in: query
+          required: false
+          schema:
+            $ref: '#/components/schemas/NotificationType'
+      responses:
+        '200':
+          description: Notifications, newest first
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/Notification'
+        '404':
+          $ref: '#/components/responses/NotFound'
+
+  /notifications/{notificationId}/read:
+    put:
+      tags: [Notifications]
+      summary: Mark a notification as read
+      operationId: markNotificationRead
+      parameters:
+        - name: notificationId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        '200':
+          description: Notification updated
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Notification'
+        '404':
+          $ref: '#/components/responses/NotFound'
+
+components:
+  parameters:
+    ApplicationId:
+      name: applicationId
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+
+  schemas:
+    ApplicationStatus:
+      type: object
+      properties:
+        applicationId:
+          type: string
+          format: uuid
+        status:
+          type: string
+          enum: [DRAFT, SUBMITTED, UNDER_REVIEW, APPROVED, REJECTED, DISBURSED]
+        priority:
+          $ref: '#/components/schemas/Priority'
+        documents:
+          type: array
+          items:
+            $ref: '#/components/schemas/DocumentValidation'
+        pendingItems:
+          type: array
+          description: What the customer still needs to do.
+          items:
+            type: string
+        nextStep:
+          type: string
+        updatedAt:
+          type: string
+          format: date-time
+      example:
+        applicationId: 7c9e6679-7425-40de-944b-e07fc1f90ae7
+        status: UNDER_REVIEW
+        priority: NORMAL
+        documents:
+          - documentId: 1b4e28ba-2fa1-11d2-883f-0016d3cca427
+            documentType: SALARY_SLIP
+            validationStatus: NEEDS_REVIEW
+            issues:
+              - Income on payslip (85000) does not match bank statement credits (62000).
+          - documentId: 2c5f39cb-3fb2-22e3-994a-1127e4ddb538
+            documentType: ID_PROOF
+            validationStatus: VALID
+            issues: []
+        pendingItems:
+          - Upload ADDRESS_PROOF
+        nextStep: Upload the pending document so the officer can proceed.
+        updatedAt: "2026-12-07T11:00:00Z"
+
+    DocumentValidation:
+      type: object
+      properties:
+        documentId:
+          type: string
+          format: uuid
+        documentType:
+          type: string
+          enum: [ID_PROOF, ADDRESS_PROOF, SALARY_SLIP, BANK_STATEMENT, OTHER]
+        validationStatus:
+          type: string
+          enum: [PENDING, VALID, INVALID, NEEDS_REVIEW]
+        issues:
+          type: array
+          description: Mismatches or tampering flags found by document analysis.
+          items:
+            type: string
+
+    Priority:
+      type: string
+      enum: [NORMAL, URGENT]
+
+    SetPriorityRequest:
+      type: object
+      required: [priority]
+      properties:
+        priority:
+          $ref: '#/components/schemas/Priority'
+        reason:
+          type: string
+        deadline:
+          type: string
+          format: date
+
+    PriorityResult:
+      type: object
+      properties:
+        applicationId:
+          type: string
+          format: uuid
+        priority:
+          $ref: '#/components/schemas/Priority'
+        deadline:
+          type: string
+          format: date
+        alternativeSuggestions:
+          type: array
+          description: Offered for urgent applications.
+          items:
+            type: string
+      example:
+        applicationId: 7c9e6679-7425-40de-944b-e07fc1f90ae7
+        priority: URGENT
+        deadline: "2026-12-15"
+        alternativeSuggestions:
+          - Pre-approved top-up of 100000 on your existing loan
+          - Overdraft facility up to 50000
+
+    NotificationType:
+      type: string
+      enum: [EMI_REMINDER, KYC_RENEWAL, DOCUMENT_REQUEST, STATUS_UPDATE, URGENT_ALERT]
+
+    Notification:
+      type: object
+      properties:
+        notificationId:
+          type: string
+          format: uuid
+        profileId:
+          type: string
+          format: uuid
+        type:
+          $ref: '#/components/schemas/NotificationType'
+        title:
+          type: string
+        message:
+          type: string
+        applicationId:
+          type: string
+          format: uuid
+          nullable: true
+        read:
+          type: boolean
+        createdAt:
+          type: string
+          format: date-time
+      example:
+        notificationId: 4d6a5b7c-8e9f-4a1b-b2c3-d4e5f6a7b8c9
+        profileId: 3fa85f64-5717-4562-b3fc-2c963f66afa6
+        type: DOCUMENT_REQUEST
+        title: Document required
+        message: Please upload your address proof to continue your loan application.
+        applicationId: 7c9e6679-7425-40de-944b-e07fc1f90ae7
+        read: false
+        createdAt: "2026-12-07T11:05:00Z"
+
+    Error:
+      type: object
+      properties:
+        code:
+          type: string
+        message:
+          type: string
+
+  responses:
+    BadRequest:
+      description: Invalid request
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+          example:
+            code: BAD_REQUEST
+            message: deadline must be a future date
+    NotFound:
+      description: Resource not found
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+          example:
+            code: NOT_FOUND
+            message: Application not found

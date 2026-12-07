@@ -1,0 +1,374 @@
+openapi: 3.0.3
+info:
+  title: BankPilot - Officer Booking and Consultation API
+  version: 1.0.0
+  description: |
+    Requirement: Officer booking and consultation setup.
+    Find nearby branches, match officers by product category, book a video or branch consultation,
+    and submit feedback on AI guidance or consultations.
+    Demo only: no authentication.
+servers:
+  - url: http://localhost:8080/api/v1
+    description: Local demo server
+tags:
+  - name: Branches
+  - name: Officers
+  - name: Bookings
+  - name: Feedback
+
+paths:
+  /branches:
+    get:
+      tags: [Branches]
+      summary: Find nearby branches, ATMs or partner offices
+      description: Provide either pinCode, or latitude and longitude.
+      operationId: listBranches
+      parameters:
+        - name: pinCode
+          in: query
+          required: false
+          schema:
+            type: string
+        - name: latitude
+          in: query
+          required: false
+          schema:
+            type: number
+            format: double
+        - name: longitude
+          in: query
+          required: false
+          schema:
+            type: number
+            format: double
+        - name: radiusKm
+          in: query
+          required: false
+          schema:
+            type: number
+            default: 10
+        - name: locationType
+          in: query
+          required: false
+          schema:
+            $ref: '#/components/schemas/LocationType'
+      responses:
+        '200':
+          description: Branches sorted by distance
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/Branch'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+
+  /officers:
+    get:
+      tags: [Officers]
+      summary: List relationship managers and loan officers
+      description: Filter by product category and/or branch. Includes contact details and available slots.
+      operationId: listOfficers
+      parameters:
+        - name: productCategory
+          in: query
+          required: false
+          schema:
+            $ref: '#/components/schemas/ProductCategory'
+        - name: branchId
+          in: query
+          required: false
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Matching officers
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/Officer'
+
+  /bookings:
+    post:
+      tags: [Bookings]
+      summary: Book a video consultation or branch visit
+      operationId: createBooking
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreateBookingRequest'
+            example:
+              profileId: 3fa85f64-5717-4562-b3fc-2c963f66afa6
+              officerId: OFF-101
+              applicationId: 7c9e6679-7425-40de-944b-e07fc1f90ae7
+              mode: VIDEO
+              slotStart: "2026-12-10T10:00:00Z"
+              topic: Home loan restructuring
+      responses:
+        '201':
+          description: Booking confirmed
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Booking'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '409':
+          description: Slot no longer available
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+              example:
+                code: SLOT_UNAVAILABLE
+                message: Selected slot is already booked
+
+  /feedback:
+    post:
+      tags: [Feedback]
+      summary: Rate AI guidance or an officer consultation
+      operationId: submitFeedback
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreateFeedbackRequest'
+            example:
+              profileId: 3fa85f64-5717-4562-b3fc-2c963f66afa6
+              targetType: CONSULTATION
+              targetId: 5e7f8a9b-0c1d-4e2f-9a3b-4c5d6e7f8a9b
+              rating: 5
+              comment: Officer was very helpful.
+      responses:
+        '201':
+          description: Feedback recorded
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Feedback'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+
+components:
+  schemas:
+    LocationType:
+      type: string
+      enum: [BRANCH, ATM, PARTNER_OFFICE]
+
+    ProductCategory:
+      type: string
+      enum: [HOME, PERSONAL, BUSINESS, VEHICLE, EDUCATION]
+
+    Branch:
+      type: object
+      properties:
+        branchId:
+          type: string
+        name:
+          type: string
+        locationType:
+          $ref: '#/components/schemas/LocationType'
+        address:
+          type: string
+        pinCode:
+          type: string
+        latitude:
+          type: number
+          format: double
+        longitude:
+          type: number
+          format: double
+        distanceKm:
+          type: number
+        workingHours:
+          type: string
+        services:
+          type: array
+          items:
+            type: string
+      example:
+        branchId: BR-001
+        name: BankPilot MG Road Branch
+        locationType: BRANCH
+        address: 12 MG Road, Bengaluru
+        pinCode: "560001"
+        latitude: 12.9756
+        longitude: 77.6050
+        distanceKm: 2.4
+        workingHours: Mon-Sat 10:00-16:00
+        services: [Home Loans, Personal Loans, Business Loans]
+
+    Officer:
+      type: object
+      properties:
+        officerId:
+          type: string
+        name:
+          type: string
+        role:
+          type: string
+          enum: [RELATIONSHIP_MANAGER, LOAN_OFFICER]
+        specializations:
+          type: array
+          items:
+            $ref: '#/components/schemas/ProductCategory'
+        branchId:
+          type: string
+        branchName:
+          type: string
+        email:
+          type: string
+          format: email
+        phone:
+          type: string
+        availableSlots:
+          type: array
+          items:
+            type: string
+            format: date-time
+      example:
+        officerId: OFF-101
+        name: Rahul Mehta
+        role: LOAN_OFFICER
+        specializations: [HOME, PERSONAL]
+        branchId: BR-001
+        branchName: BankPilot MG Road Branch
+        email: rahul.mehta@bankpilot.example.com
+        phone: "+918012345678"
+        availableSlots: ["2026-12-10T10:00:00Z", "2026-12-10T11:00:00Z"]
+
+    CreateBookingRequest:
+      type: object
+      required: [profileId, officerId, mode, slotStart]
+      properties:
+        profileId:
+          type: string
+          format: uuid
+        officerId:
+          type: string
+        applicationId:
+          type: string
+          format: uuid
+          description: Optional loan application this consultation is about.
+        mode:
+          type: string
+          enum: [VIDEO, BRANCH_VISIT]
+        slotStart:
+          type: string
+          format: date-time
+        topic:
+          type: string
+
+    Booking:
+      type: object
+      properties:
+        bookingId:
+          type: string
+          format: uuid
+        profileId:
+          type: string
+          format: uuid
+        officerId:
+          type: string
+        applicationId:
+          type: string
+          format: uuid
+          nullable: true
+        mode:
+          type: string
+          enum: [VIDEO, BRANCH_VISIT]
+        slotStart:
+          type: string
+          format: date-time
+        status:
+          type: string
+          enum: [CONFIRMED, CANCELLED, COMPLETED]
+        meetingLink:
+          type: string
+          nullable: true
+          description: Only for VIDEO bookings.
+        branchId:
+          type: string
+          nullable: true
+          description: Only for BRANCH_VISIT bookings.
+        topic:
+          type: string
+      example:
+        bookingId: 5e7f8a9b-0c1d-4e2f-9a3b-4c5d6e7f8a9b
+        profileId: 3fa85f64-5717-4562-b3fc-2c963f66afa6
+        officerId: OFF-101
+        applicationId: 7c9e6679-7425-40de-944b-e07fc1f90ae7
+        mode: VIDEO
+        slotStart: "2026-12-10T10:00:00Z"
+        status: CONFIRMED
+        meetingLink: https://meet.bankpilot.example.com/abc-defg-hij
+        branchId: null
+        topic: Home loan restructuring
+
+    CreateFeedbackRequest:
+      type: object
+      required: [profileId, targetType, targetId, rating]
+      properties:
+        profileId:
+          type: string
+          format: uuid
+        targetType:
+          type: string
+          description: What is being rated.
+          enum: [AI_GUIDANCE, CONSULTATION]
+        targetId:
+          type: string
+          description: Booking id for CONSULTATION, application id for AI_GUIDANCE.
+        rating:
+          type: integer
+          minimum: 1
+          maximum: 5
+        comment:
+          type: string
+
+    Feedback:
+      type: object
+      properties:
+        feedbackId:
+          type: string
+          format: uuid
+        profileId:
+          type: string
+          format: uuid
+        targetType:
+          type: string
+          enum: [AI_GUIDANCE, CONSULTATION]
+        targetId:
+          type: string
+        rating:
+          type: integer
+        comment:
+          type: string
+        createdAt:
+          type: string
+          format: date-time
+
+    Error:
+      type: object
+      properties:
+        code:
+          type: string
+        message:
+          type: string
+
+  responses:
+    BadRequest:
+      description: Invalid request
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+          example:
+            code: BAD_REQUEST
+            message: Provide pinCode or latitude and longitude

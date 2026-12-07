@@ -1,0 +1,256 @@
+openapi: 3.0.3
+info:
+  title: BankPilot - Customer Profile API
+  version: 1.0.0
+  description: |
+    Requirement: Login / Customer Profiles.
+    Create one or more profiles (individual, joint, small business) and link existing accounts and loans.
+    Demo only: no authentication, MFA or re-verification is enforced in this contract.
+servers:
+  - url: http://localhost:8080/api/v1
+    description: Local demo server
+tags:
+  - name: Profiles
+  - name: Linked Products
+
+paths:
+  /profiles:
+    post:
+      tags: [Profiles]
+      summary: Create a customer profile
+      operationId: createProfile
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreateProfileRequest'
+            example:
+              profileType: INDIVIDUAL
+              name: Priya Sharma
+              email: priya.sharma@example.com
+              phone: "+919876543210"
+      responses:
+        '201':
+          description: Profile created
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Profile'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+
+  /profiles/{profileId}:
+    get:
+      tags: [Profiles]
+      summary: Get a customer profile
+      operationId: getProfile
+      parameters:
+        - $ref: '#/components/parameters/ProfileId'
+      responses:
+        '200':
+          description: Profile details
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Profile'
+        '404':
+          $ref: '#/components/responses/NotFound'
+
+  /profiles/{profileId}/linked-products:
+    get:
+      tags: [Linked Products]
+      summary: List accounts and loans linked to a profile
+      description: |
+        Returns products manually linked via POST, plus loans created automatically when a loan application
+        (see Loan Application API) is DISBURSED. For those loans, productType is LOAN and applicationId is set.
+      operationId: listLinkedProducts
+      parameters:
+        - $ref: '#/components/parameters/ProfileId'
+        - name: productType
+          in: query
+          required: false
+          schema:
+            $ref: '#/components/schemas/LinkedProductType'
+      responses:
+        '200':
+          description: Linked accounts and loans
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/LinkedProduct'
+        '404':
+          $ref: '#/components/responses/NotFound'
+    post:
+      tags: [Linked Products]
+      summary: Link an existing account or loan to a profile
+      description: For products that already exist in the bank's systems. Loans from BankPilot applications are linked automatically on disbursal.
+      operationId: linkProduct
+      parameters:
+        - $ref: '#/components/parameters/ProfileId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/LinkProductRequest'
+            example:
+              productType: LOAN
+              productNumber: LN-2024-000456
+      responses:
+        '201':
+          description: Product linked
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/LinkedProduct'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '404':
+          $ref: '#/components/responses/NotFound'
+
+components:
+  parameters:
+    ProfileId:
+      name: profileId
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+
+  schemas:
+    ProfileType:
+      type: string
+      enum: [INDIVIDUAL, JOINT, SMALL_BUSINESS]
+
+    CustomerTier:
+      type: string
+      description: PREMIUM customers get advanced features (preferential rates, dedicated RM).
+      enum: [STANDARD, PREMIUM]
+
+    LinkedProductType:
+      type: string
+      enum: [ACCOUNT, LOAN, CARD]
+
+    CreateProfileRequest:
+      type: object
+      required: [profileType, name, email, phone]
+      properties:
+        profileType:
+          $ref: '#/components/schemas/ProfileType'
+        name:
+          type: string
+          description: Person name, or business name for SMALL_BUSINESS.
+        email:
+          type: string
+          format: email
+        phone:
+          type: string
+
+    Profile:
+      type: object
+      properties:
+        profileId:
+          type: string
+          format: uuid
+        profileType:
+          $ref: '#/components/schemas/ProfileType'
+        name:
+          type: string
+        email:
+          type: string
+          format: email
+        phone:
+          type: string
+        tier:
+          $ref: '#/components/schemas/CustomerTier'
+        createdAt:
+          type: string
+          format: date-time
+      example:
+        profileId: 3fa85f64-5717-4562-b3fc-2c963f66afa6
+        profileType: INDIVIDUAL
+        name: Priya Sharma
+        email: priya.sharma@example.com
+        phone: "+919876543210"
+        tier: STANDARD
+        createdAt: "2026-12-07T10:15:30Z"
+
+    LinkProductRequest:
+      type: object
+      required: [productType, productNumber]
+      properties:
+        productType:
+          $ref: '#/components/schemas/LinkedProductType'
+        productNumber:
+          type: string
+          description: Existing account, loan or card number.
+
+    LinkedProduct:
+      type: object
+      properties:
+        linkId:
+          type: string
+          format: uuid
+        profileId:
+          type: string
+          format: uuid
+        productType:
+          $ref: '#/components/schemas/LinkedProductType'
+        productNumber:
+          type: string
+        applicationId:
+          type: string
+          format: uuid
+          nullable: true
+          description: Set only for loans created from a BankPilot loan application (loanAccountNumber of that application equals productNumber).
+        status:
+          type: string
+          enum: [ACTIVE, CLOSED]
+        balance:
+          type: number
+          format: double
+          description: Current balance, or outstanding amount for loans.
+        currency:
+          type: string
+          example: INR
+      example:
+        linkId: 9b2d7a1e-4c3f-4f55-8a0e-5d1c2b3a4e6f
+        profileId: 3fa85f64-5717-4562-b3fc-2c963f66afa6
+        productType: LOAN
+        productNumber: LN-2024-000456
+        applicationId: 7c9e6679-7425-40de-944b-e07fc1f90ae7
+        status: ACTIVE
+        balance: 250000.00
+        currency: INR
+
+    Error:
+      type: object
+      properties:
+        code:
+          type: string
+        message:
+          type: string
+
+  responses:
+    BadRequest:
+      description: Invalid request
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+          example:
+            code: BAD_REQUEST
+            message: email is invalid
+    NotFound:
+      description: Resource not found
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+          example:
+            code: NOT_FOUND
+            message: Profile not found
