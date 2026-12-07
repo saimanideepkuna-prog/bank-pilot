@@ -10,7 +10,7 @@ Deliver the Jira acceptance criteria as maintainable production code with focuse
 
 ## Procedure
 
-1. Inspect the repository's language, package manager, application structure, linting, testing framework, and existing test conventions before editing.
+1. Inspect the repository's language, package manager, application structure, linting, testing framework, and existing test conventions before editing. Backend code lives under `backend/` (multi-module, one module per subfolder); work and run commands there.
 2. Convert each acceptance criterion into observable positive and negative scenarios. Include validation failures, authorization or boundary failures when applicable, error handling, and edge cases.
 3. Implement the smallest coherent production change that satisfies the requirement. Preserve existing public APIs and project conventions.
 4. Add or update automated tests beside the relevant implementation using the repository's established test framework.
