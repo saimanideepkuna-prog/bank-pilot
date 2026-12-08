@@ -3,6 +3,6 @@ description: "Start the gated end-to-end SDLC workflow for a Jira issue, from re
 argument-hint: "[Jira issue key] [optional feature slug]"
 ---
 
-Delegate this entire workflow to the `SDLC Orchestrator` subagent (via the Agent tool), passing it the Jira issue key and feature slug: $ARGUMENTS
+Run the gated SDLC workflow for this Jira issue key and optional feature slug: $ARGUMENTS
 
-Wait for it to report back, including any point where it stops to ask for human approval, and relay that to the user.
+Read `.claude/agents/sdlc-orchestrator.agent.md` and follow its Required Order and Failure Policy yourself in this session (subagents cannot spawn subagents, so do not delegate the orchestration). Delegate each stage to the matching specialist subagent (`Requirement Analyst`, `Implementation Planning Agent`, `Backend Developer`, `Test Agent`, `Code Review Agent`) via the Agent tool, and handle the Jira transitions and GitHub branch/PR steps directly. Stop and ask the user at any gate that needs a decision.

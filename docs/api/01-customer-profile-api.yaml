@@ -5,13 +5,16 @@ info:
   description: |
     Requirement: Login / Customer Profiles.
     Create one or more profiles (individual, joint, small business) and link existing accounts and loans.
-    Demo only: no authentication, MFA or re-verification is enforced in this contract.
+    Demo only: every call requires an x-api-key header issued by the Auth API. MFA and re-verification are not enforced.
 servers:
   - url: http://localhost:8080/api/v1
     description: Local demo server
 tags:
   - name: Profiles
   - name: Linked Products
+
+security:
+  - ApiKeyAuth: []
 
 paths:
   /profiles:
@@ -39,6 +42,8 @@ paths:
                 $ref: '#/components/schemas/Profile'
         '400':
           $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
 
   /profiles/{profileId}:
     get:
@@ -54,6 +59,8 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/Profile'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
         '404':
           $ref: '#/components/responses/NotFound'
 
@@ -81,6 +88,8 @@ paths:
                 type: array
                 items:
                   $ref: '#/components/schemas/LinkedProduct'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
         '404':
           $ref: '#/components/responses/NotFound'
     post:
@@ -108,10 +117,19 @@ paths:
                 $ref: '#/components/schemas/LinkedProduct'
         '400':
           $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
         '404':
           $ref: '#/components/responses/NotFound'
 
 components:
+  securitySchemes:
+    ApiKeyAuth:
+      type: apiKey
+      in: header
+      name: x-api-key
+      description: API key issued by POST /auth/signup or POST /auth/login (Auth API). A missing or invalid key returns 401.
+
   parameters:
     ProfileId:
       name: profileId
@@ -245,6 +263,15 @@ components:
           example:
             code: BAD_REQUEST
             message: email is invalid
+    Unauthorized:
+      description: Missing or invalid API key
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+          example:
+            code: UNAUTHORIZED
+            message: Missing or invalid API key
     NotFound:
       description: Resource not found
       content:

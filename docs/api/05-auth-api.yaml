@@ -1,0 +1,257 @@
+openapi: 3.0.3
+info:
+  title: BankPilot - Auth API
+  version: 1.0.0
+  description: |
+    Issues the API key required by every other BankPilot API (sent as the x-api-key header).
+    Two user types: CUSTOMER and BANK_EMPLOYEE.
+    Flow: sign up (returns an API key) or log in with username and password (returns a new API key),
+    then send that key as x-api-key on all other calls.
+    Demo only: passwords are sent in plain text, so use HTTPS outside the demo. All valid keys have the
+    same access regardless of user type.
+servers:
+  - url: http://localhost:8080/api/v1
+    description: Local demo server
+tags:
+  - name: Auth
+
+paths:
+  /auth/signup:
+    post:
+      tags: [Auth]
+      summary: Sign up and get an API key
+      description: |
+        Registers a CUSTOMER or BANK_EMPLOYEE and returns an API key.
+        For CUSTOMER, a customer profile is created automatically and its profileId is returned,
+        so the key can be used straight away with the Customer Profile and Loan Application APIs.
+      operationId: signUp
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SignUpRequest'
+            examples:
+              customer:
+                summary: Customer sign-up
+                value:
+                  userType: CUSTOMER
+                  name: Priya Sharma
+                  email: priya.sharma@example.com
+                  phone: "+919876543210"
+                  username: priya.sharma
+                  password: Pass@1234
+              bankEmployee:
+                summary: Bank employee sign-up
+                value:
+                  userType: BANK_EMPLOYEE
+                  name: Rahul Mehta
+                  email: rahul.mehta@bankpilot.example.com
+                  phone: "+918012345678"
+                  username: rahul.mehta
+                  password: Pass@1234
+                  employeeId: EMP-1001
+      responses:
+        '201':
+          description: User registered and API key issued
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AuthResponse'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '409':
+          description: Username already taken
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+              example:
+                code: USERNAME_TAKEN
+                message: Username already exists
+
+  /auth/login:
+    post:
+      tags: [Auth]
+      summary: Log in and get an API key
+      description: Generates a new API key for the user. Any previously issued key for that user stops working.
+      operationId: logIn
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/LoginRequest'
+            example:
+              username: priya.sharma
+              password: Pass@1234
+      responses:
+        '200':
+          description: API key issued
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AuthResponse'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          description: Invalid username or password
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+              example:
+                code: INVALID_CREDENTIALS
+                message: Invalid username or password
+
+  /auth/me:
+    get:
+      tags: [Auth]
+      summary: Get the user that owns the current API key
+      description: Lets the UI check that a stored key is still valid and find out the user type.
+      operationId: getCurrentUser
+      security:
+        - ApiKeyAuth: []
+      responses:
+        '200':
+          description: Current user
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/User'
+        '401':
+          description: Missing or invalid API key
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+              example:
+                code: UNAUTHORIZED
+                message: Missing or invalid API key
+
+components:
+  securitySchemes:
+    ApiKeyAuth:
+      type: apiKey
+      in: header
+      name: x-api-key
+      description: API key issued by POST /auth/signup or POST /auth/login.
+
+  schemas:
+    UserType:
+      type: string
+      enum: [CUSTOMER, BANK_EMPLOYEE]
+
+    SignUpRequest:
+      type: object
+      required: [userType, name, email, phone, username, password]
+      properties:
+        userType:
+          $ref: '#/components/schemas/UserType'
+        name:
+          type: string
+        email:
+          type: string
+          format: email
+        phone:
+          type: string
+        username:
+          type: string
+          minLength: 4
+        password:
+          type: string
+          format: password
+          minLength: 8
+        employeeId:
+          type: string
+          description: Required when userType is BANK_EMPLOYEE.
+
+    LoginRequest:
+      type: object
+      required: [username, password]
+      properties:
+        username:
+          type: string
+        password:
+          type: string
+          format: password
+
+    AuthResponse:
+      type: object
+      properties:
+        userId:
+          type: string
+          format: uuid
+        userType:
+          $ref: '#/components/schemas/UserType'
+        username:
+          type: string
+        apiKey:
+          type: string
+          description: Send this value in the x-api-key header on every other API call.
+        profileId:
+          type: string
+          format: uuid
+          nullable: true
+          description: Customer profile id (Customer Profile API). Null for BANK_EMPLOYEE.
+      example:
+        userId: 0a1b2c3d-4e5f-4a6b-8c7d-9e0f1a2b3c4d
+        userType: CUSTOMER
+        username: priya.sharma
+        apiKey: bp_3f9c1d7e5a2b4c8d9e0f1a2b3c4d5e6f
+        profileId: 3fa85f64-5717-4562-b3fc-2c963f66afa6
+
+    User:
+      type: object
+      properties:
+        userId:
+          type: string
+          format: uuid
+        userType:
+          $ref: '#/components/schemas/UserType'
+        username:
+          type: string
+        name:
+          type: string
+        email:
+          type: string
+          format: email
+        phone:
+          type: string
+        employeeId:
+          type: string
+          nullable: true
+        profileId:
+          type: string
+          format: uuid
+          nullable: true
+      example:
+        userId: 0a1b2c3d-4e5f-4a6b-8c7d-9e0f1a2b3c4d
+        userType: CUSTOMER
+        username: priya.sharma
+        name: Priya Sharma
+        email: priya.sharma@example.com
+        phone: "+919876543210"
+        employeeId: null
+        profileId: 3fa85f64-5717-4562-b3fc-2c963f66afa6
+
+    Error:
+      type: object
+      properties:
+        code:
+          type: string
+        message:
+          type: string
+
+  responses:
+    BadRequest:
+      description: Invalid request
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+          example:
+            code: BAD_REQUEST
+            message: employeeId is required for BANK_EMPLOYEE
