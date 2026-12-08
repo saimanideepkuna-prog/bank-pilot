@@ -1,6 +1,7 @@
 package com.bankpilot.exception;
 
 import com.bankpilot.auth.exception.AuthException;
+import com.bankpilot.booking.exception.BookingException;
 import com.bankpilot.loan.exception.LoanException;
 import com.bankpilot.notification.exception.NotificationException;
 import com.bankpilot.profile.exception.ProfileNotFoundException;
@@ -44,6 +45,11 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
 
     @ExceptionHandler(NotificationException.class)
     public ResponseEntity<ApiError> handleNotificationException(NotificationException ex) {
+        return ResponseEntity.status(ex.getStatus()).body(new ApiError(ex.getCode(), ex.getMessage()));
+    }
+
+    @ExceptionHandler(BookingException.class)
+    public ResponseEntity<ApiError> handleBookingException(BookingException ex) {
         return ResponseEntity.status(ex.getStatus()).body(new ApiError(ex.getCode(), ex.getMessage()));
     }
 

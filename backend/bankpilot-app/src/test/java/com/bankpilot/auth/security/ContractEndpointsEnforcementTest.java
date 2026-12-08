@@ -23,7 +23,6 @@ import org.junit.jupiter.params.provider.MethodSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
 import org.springframework.boot.test.context.SpringBootTest;
-import org.springframework.context.annotation.Import;
 import org.springframework.http.HttpMethod;
 import org.springframework.http.MediaType;
 import org.springframework.test.web.servlet.MockMvc;
@@ -31,7 +30,6 @@ import org.springframework.test.web.servlet.request.MockMvcRequestBuilders;
 
 @SpringBootTest
 @AutoConfigureMockMvc
-@Import(ContractStubController.class)
 class ContractEndpointsEnforcementTest {
 
     private static final String ID = "3fa85f64-5717-4562-b3fc-2c963f66afa6";
@@ -76,11 +74,11 @@ class ContractEndpointsEnforcementTest {
 
     static Stream<Arguments> realEndpoints() {
         return Stream.concat(Stream.concat(realProfileEndpoints(), realLoanEndpoints()),
-                realNotificationEndpoints());
+                Stream.concat(realNotificationEndpoints(), realBookingEndpoints()));
     }
 
-    /** Contract 04 is still served by the test-only ContractStubController. */
-    static Stream<Arguments> stubbedEndpoints() {
+    /** Contract 04 is served by the real booking controllers; only key enforcement is asserted here. */
+    static Stream<Arguments> realBookingEndpoints() {
         return Stream.of(
                 Arguments.of(GET, "/branches"),
                 Arguments.of(GET, "/officers"),
@@ -128,7 +126,7 @@ class ContractEndpointsEnforcementTest {
     }
 
     static Stream<Arguments> contractEndpoints() {
-        return Stream.concat(realEndpoints(), stubbedEndpoints());
+        return realEndpoints();
     }
 
     @ParameterizedTest(name = "{0} {1} without key -> 401")
@@ -146,27 +144,6 @@ class ContractEndpointsEnforcementTest {
         call(method, path, "bp_00000000000000000000000000000000")
                 .andExpect(status().isUnauthorized())
                 .andExpect(jsonPath("$.code").value("UNAUTHORIZED"));
-    }
-
-    @ParameterizedTest(name = "{0} {1} with valid customer key -> 2xx")
-    @MethodSource("stubbedEndpoints")
-    void validCustomerKeyIsAccepted(HttpMethod method, String path) throws Exception {
-        call(method, path, customerKey).andExpect(status().is2xxSuccessful());
-    }
-
-    @ParameterizedTest(name = "{0} {1} with valid employee key -> 2xx")
-    @MethodSource("stubbedEndpoints")
-    void validEmployeeKeyHasSameAccess(HttpMethod method, String path) throws Exception {
-        call(method, path, employeeKey).andExpect(status().is2xxSuccessful());
-    }
-
-    @ParameterizedTest(name = "{0} {1} with replaced key -> 401")
-    @MethodSource("stubbedEndpoints")
-    void replacedKeyReturns401(HttpMethod method, String path) throws Exception {
-        String newKey = replaceCustomerKey();
-
-        call(method, path, customerKey).andExpect(status().isUnauthorized());
-        call(method, path, newKey).andExpect(status().is2xxSuccessful());
     }
 
     @ParameterizedTest(name = "{0} {1} (real endpoint) with valid customer key -> not 401")

@@ -11,6 +11,9 @@ import com.bankpilot.auth.exception.InvalidCredentialsException;
 import com.bankpilot.auth.exception.UnauthorizedException;
 import com.bankpilot.auth.exception.UsernameTakenException;
 import com.bankpilot.auth.service.AuthService;
+import com.bankpilot.booking.exception.InvalidBookingRequestException;
+import com.bankpilot.booking.exception.OfficerNotFoundException;
+import com.bankpilot.booking.exception.SlotUnavailableException;
 import com.bankpilot.loan.exception.ApplicationNotDraftException;
 import com.bankpilot.loan.exception.ApplicationNotFoundException;
 import com.bankpilot.loan.exception.DocumentsMissingException;
@@ -207,6 +210,30 @@ class GlobalExceptionHandlerTest {
     }
 
     @Test
+    void slotUnavailableMapsTo409() throws Exception {
+        mockMvc.perform(get("/test/slot-unavailable"))
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.code").value("SLOT_UNAVAILABLE"))
+                .andExpect(jsonPath("$.message").value("Selected slot is already booked"));
+    }
+
+    @Test
+    void officerNotFoundMapsTo404() throws Exception {
+        mockMvc.perform(get("/test/officer-not-found"))
+                .andExpect(status().isNotFound())
+                .andExpect(jsonPath("$.code").value("NOT_FOUND"))
+                .andExpect(jsonPath("$.message").value("Officer not found"));
+    }
+
+    @Test
+    void invalidBookingRequestMapsTo400() throws Exception {
+        mockMvc.perform(get("/test/invalid-booking"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value("BAD_REQUEST"))
+                .andExpect(jsonPath("$.message").value("Provide pinCode or latitude and longitude"));
+    }
+
+    @Test
     void missingMultipartPartReturns400WithPartName() throws Exception {
         mockMvc.perform(multipart("/test/upload").param("kind", "x"))
                 .andExpect(status().isBadRequest())
@@ -334,6 +361,21 @@ class GlobalExceptionHandlerTest {
         @GetMapping("/test/invalid-loan-request")
         String invalidLoanRequest() {
             throw new InvalidLoanRequestException("requestedAmount must be between 1 and 2");
+        }
+
+        @GetMapping("/test/slot-unavailable")
+        String slotUnavailable() {
+            throw new SlotUnavailableException();
+        }
+
+        @GetMapping("/test/officer-not-found")
+        String officerNotFound() {
+            throw new OfficerNotFoundException();
+        }
+
+        @GetMapping("/test/invalid-booking")
+        String invalidBooking() {
+            throw new InvalidBookingRequestException("Provide pinCode or latitude and longitude");
         }
 
         @PostMapping(value = "/test/upload", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
