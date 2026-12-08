@@ -246,4 +246,180 @@ class OpenApiDocumentationTest {
         assertThat(textsOf(linked.get("status").get("enum"))).containsExactly("ACTIVE", "CLOSED");
         assertThat(textsOf(linked.get("productType").get("enum"))).containsExactly("ACCOUNT", "LOAN", "CARD");
     }
+
+    // ---- Loan Application API (docs/api/02-loan-application-api.yaml) ----
+
+    private static final String LOAN_PRODUCTS = "/loan-products";
+    private static final String ANALYZE = "/loan-needs/analyze";
+    private static final String APPLICATIONS = "/loan-applications";
+    private static final String SUBMIT = "/loan-applications/{applicationId}/submit";
+    private static final String DOCUMENTS = "/loan-applications/{applicationId}/documents";
+    private static final List<String> DOCUMENT_TYPES = List.of("ID_PROOF", "ADDRESS_PROOF", "SALARY_SLIP",
+            "BANK_STATEMENT", "OTHER");
+
+    @Test
+    void loanOperationsMatchContractIdsMethodsSecurityAndResponses() throws Exception {
+        JsonNode spec = apiDocs();
+        JsonNode list = operation(spec, LOAN_PRODUCTS, "get");
+        JsonNode analyze = operation(spec, ANALYZE, "post");
+        JsonNode create = operation(spec, APPLICATIONS, "post");
+        JsonNode submit = operation(spec, SUBMIT, "post");
+        JsonNode upload = operation(spec, DOCUMENTS, "post");
+
+        assertThat(list.get("operationId").asText()).isEqualTo("listLoanProducts");
+        assertThat(analyze.get("operationId").asText()).isEqualTo("analyzeLoanNeed");
+        assertThat(create.get("operationId").asText()).isEqualTo("createLoanApplication");
+        assertThat(submit.get("operationId").asText()).isEqualTo("submitLoanApplication");
+        assertThat(upload.get("operationId").asText()).isEqualTo("uploadDocument");
+        assertThat(fieldNamesOf(spec.get("paths").get(LOAN_PRODUCTS))).containsExactly("get");
+        assertThat(fieldNamesOf(spec.get("paths").get(ANALYZE))).containsExactly("post");
+        assertThat(fieldNamesOf(spec.get("paths").get(APPLICATIONS))).containsExactly("post");
+        assertThat(fieldNamesOf(spec.get("paths").get(SUBMIT))).containsExactly("post");
+        assertThat(fieldNamesOf(spec.get("paths").get(DOCUMENTS))).containsExactly("post");
+
+        assertThat(responseCodes(list)).containsExactly("200", "401");
+        assertThat(responseCodes(analyze)).containsExactly("200", "400", "401");
+        assertThat(responseCodes(create)).containsExactly("201", "400", "401", "404");
+        assertThat(responseCodes(submit)).containsExactly("200", "401", "404", "409");
+        assertThat(responseCodes(upload)).containsExactly("201", "400", "401", "404");
+
+        for (JsonNode operation : List.of(list, analyze, create, submit, upload)) {
+            assertRequiresApiKey(spec, operation);
+        }
+    }
+
+    @Test
+    void statusAndPriorityPathsBelongToAnotherTicketAndAreNotDocumented() throws Exception {
+        List<String> paths = fieldNamesOf(apiDocs().get("paths"));
+
+        assertThat(paths).noneMatch(path -> path.endsWith("/status") || path.endsWith("/priority"));
+    }
+
+    @Test
+    void loanOperationsReferenceContractSchemas() throws Exception {
+        JsonNode spec = apiDocs();
+        JsonNode list = operation(spec, LOAN_PRODUCTS, "get");
+        JsonNode analyze = operation(spec, ANALYZE, "post");
+        JsonNode create = operation(spec, APPLICATIONS, "post");
+        JsonNode submit = operation(spec, SUBMIT, "post");
+        JsonNode upload = operation(spec, DOCUMENTS, "post");
+
+        assertThat(responseSchema(list, "200").get("type").asText()).isEqualTo("array");
+        assertThat(responseSchema(list, "200").get("items").get("$ref").asText()).endsWith("/LoanProduct");
+        assertThat(requestSchema(analyze).get("$ref").asText()).endsWith("/AnalyzeNeedRequest");
+        assertThat(responseSchema(analyze, "200").get("$ref").asText()).endsWith("/NeedAnalysis");
+        assertThat(requestSchema(create).get("$ref").asText()).endsWith("/CreateLoanApplicationRequest");
+        assertThat(responseSchema(create, "201").get("$ref").asText()).endsWith("/LoanApplication");
+        assertThat(responseSchema(submit, "200").get("$ref").asText()).endsWith("/LoanApplication");
+        assertThat(responseSchema(upload, "201").get("$ref").asText()).endsWith("/Document");
+        for (JsonNode operation : List.of(list, analyze, create, submit, upload)) {
+            assertThat(responseSchema(operation, "401").get("$ref").asText()).endsWith("/Error");
+        }
+        assertThat(responseSchema(create, "404").get("$ref").asText()).endsWith("/Error");
+        assertThat(responseSchema(submit, "409").get("$ref").asText()).endsWith("/Error");
+    }
+
+    @Test
+    void categoryIsAnOptionalEnumQueryAndApplicationIdIsAUuidPathParameter() throws Exception {
+        JsonNode spec = apiDocs();
+
+        JsonNode category = operation(spec, LOAN_PRODUCTS, "get").get("parameters").get(0);
+        assertThat(category.get("name").asText()).isEqualTo("category");
+        assertThat(category.get("in").asText()).isEqualTo("query");
+        assertThat(category.path("required").asBoolean(false)).isFalse();
+        assertThat(textsOf(category.get("schema").get("enum")))
+                .containsExactly("HOME", "PERSONAL", "BUSINESS", "VEHICLE", "EDUCATION");
+
+        for (String path : List.of(SUBMIT, DOCUMENTS)) {
+            JsonNode applicationId = null;
+            for (JsonNode parameter : operation(spec, path, "post").get("parameters")) {
+                if ("applicationId".equals(parameter.get("name").asText())) {
+                    applicationId = parameter;
+                }
+            }
+            assertThat(applicationId).as(path).isNotNull();
+            assertThat(applicationId.get("in").asText()).isEqualTo("path");
+            assertThat(applicationId.get("required").asBoolean()).isTrue();
+            assertThat(applicationId.get("schema").get("format").asText()).isEqualTo("uuid");
+        }
+    }
+
+    @Test
+    void uploadIsMultipartWithRequiredDocumentTypeAndBinaryFile() throws Exception {
+        JsonNode spec = apiDocs();
+        JsonNode content = operation(spec, DOCUMENTS, "post").get("requestBody").get("content");
+
+        assertThat(fieldNamesOf(content)).containsExactly("multipart/form-data");
+        JsonNode schema = content.get("multipart/form-data").get("schema");
+        JsonNode properties = schema.get("properties");
+        assertThat(fieldNamesOf(properties)).containsExactlyInAnyOrder("documentType", "file");
+        assertThat(textsOf(schema.get("required"))).containsExactlyInAnyOrder("documentType", "file");
+        assertThat(properties.get("file").get("type").asText()).isEqualTo("string");
+        assertThat(properties.get("file").get("format").asText()).isEqualTo("binary");
+        JsonNode documentType = properties.get("documentType");
+        JsonNode enumValues = documentType.has("enum") ? documentType.get("enum")
+                : spec.get("components").get("schemas").get("DocumentType").get("enum");
+        assertThat(textsOf(enumValues)).containsExactlyElementsOf(DOCUMENT_TYPES);
+    }
+
+    @Test
+    void loanSchemasExposeContractFieldsRequiredListsAndEnums() throws Exception {
+        JsonNode schemas = apiDocs().get("components").get("schemas");
+
+        JsonNode product = schemas.get("LoanProduct").get("properties");
+        assertThat(fieldNamesOf(product)).containsExactlyInAnyOrder("productId", "name", "category", "minAmount",
+                "maxAmount", "interestRateFrom", "interestRateTo", "processingFeePercent", "prepaymentTerms",
+                "collateralRequired", "minMonthlyIncome", "requiredDocuments");
+        assertThat(textsOf(product.get("category").get("enum")))
+                .containsExactly("HOME", "PERSONAL", "BUSINESS", "VEHICLE", "EDUCATION");
+        assertThat(product.get("minAmount").get("type").asText()).isEqualTo("number");
+        assertThat(product.get("collateralRequired").get("type").asText()).isEqualTo("boolean");
+        assertThat(product.get("requiredDocuments").get("type").asText()).isEqualTo("array");
+        assertThat(textsOf(product.get("requiredDocuments").get("items").get("enum")))
+                .containsExactlyElementsOf(DOCUMENT_TYPES);
+
+        JsonNode analyzeRequest = schemas.get("AnalyzeNeedRequest");
+        assertThat(textsOf(analyzeRequest.get("required"))).containsExactlyInAnyOrder("profileId", "description");
+        assertThat(fieldNamesOf(analyzeRequest.get("properties"))).containsExactlyInAnyOrder("profileId",
+                "description", "monthlyIncome", "requestedAmount");
+        assertThat(analyzeRequest.get("properties").get("profileId").get("format").asText()).isEqualTo("uuid");
+
+        JsonNode analysis = schemas.get("NeedAnalysis").get("properties");
+        assertThat(fieldNamesOf(analysis)).containsExactlyInAnyOrder("suggestedCategory", "suggestedProduct",
+                "requiredDocuments", "eligibility", "estimatedOffer", "reasons");
+        assertThat(textsOf(analysis.get("eligibility").get("enum")))
+                .containsExactly("LIKELY_ELIGIBLE", "MAYBE_ELIGIBLE", "NOT_ELIGIBLE");
+        assertThat(analysis.get("reasons").get("items").get("type").asText()).isEqualTo("string");
+        JsonNode offer = schemas.get("EstimatedOffer").get("properties");
+        assertThat(fieldNamesOf(offer)).containsExactlyInAnyOrder("amount", "interestRate", "tenureMonths", "emi");
+        assertThat(offer.get("tenureMonths").get("type").asText()).isEqualTo("integer");
+
+        JsonNode createRequest = schemas.get("CreateLoanApplicationRequest");
+        assertThat(textsOf(createRequest.get("required")))
+                .containsExactlyInAnyOrder("profileId", "productId", "requestedAmount", "tenureMonths");
+        assertThat(fieldNamesOf(createRequest.get("properties"))).containsExactlyInAnyOrder("profileId",
+                "productId", "requestedAmount", "tenureMonths", "purpose");
+        assertThat(createRequest.get("properties").get("tenureMonths").get("type").asText()).isEqualTo("integer");
+
+        JsonNode application = schemas.get("LoanApplication").get("properties");
+        assertThat(fieldNamesOf(application)).containsExactlyInAnyOrder("applicationId", "profileId", "productId",
+                "requestedAmount", "tenureMonths", "purpose", "status", "loanAccountNumber", "requiredDocuments",
+                "createdAt");
+        assertThat(application.get("applicationId").get("format").asText()).isEqualTo("uuid");
+        assertThat(application.get("createdAt").get("format").asText()).isEqualTo("date-time");
+        assertThat(textsOf(application.get("status").get("enum"))).containsExactly("DRAFT", "SUBMITTED",
+                "UNDER_REVIEW", "APPROVED", "REJECTED", "DISBURSED");
+        // The generated document is OpenAPI 3.1, where nullable is expressed as a type union with "null".
+        assertThat(textsOf(application.get("loanAccountNumber").get("type")))
+                .containsExactlyInAnyOrder("string", "null");
+
+        JsonNode document = schemas.get("Document").get("properties");
+        assertThat(fieldNamesOf(document)).containsExactlyInAnyOrder("documentId", "applicationId", "documentType",
+                "fileName", "validationStatus", "uploadedAt");
+        assertThat(document.get("documentId").get("format").asText()).isEqualTo("uuid");
+        assertThat(document.get("uploadedAt").get("format").asText()).isEqualTo("date-time");
+        assertThat(textsOf(document.get("documentType").get("enum"))).containsExactlyElementsOf(DOCUMENT_TYPES);
+        assertThat(textsOf(document.get("validationStatus").get("enum")))
+                .containsExactly("PENDING", "VALID", "INVALID", "NEEDS_REVIEW");
+    }
 }

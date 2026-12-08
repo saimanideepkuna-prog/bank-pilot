@@ -2,6 +2,7 @@ package com.bankpilot.exception;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.multipart;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
@@ -10,8 +11,15 @@ import com.bankpilot.auth.exception.InvalidCredentialsException;
 import com.bankpilot.auth.exception.UnauthorizedException;
 import com.bankpilot.auth.exception.UsernameTakenException;
 import com.bankpilot.auth.service.AuthService;
+import com.bankpilot.loan.exception.ApplicationNotDraftException;
+import com.bankpilot.loan.exception.ApplicationNotFoundException;
+import com.bankpilot.loan.exception.DocumentsMissingException;
+import com.bankpilot.loan.exception.InvalidLoanRequestException;
+import com.bankpilot.loan.exception.InvalidStatusTransitionException;
+import com.bankpilot.loan.exception.LoanProductNotFoundException;
 import com.bankpilot.profile.entity.LinkedProductType;
 import com.bankpilot.profile.exception.ProfileNotFoundException;
+import java.util.List;
 import java.util.UUID;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotBlank;
@@ -22,6 +30,11 @@ import org.springframework.boot.test.autoconfigure.web.servlet.WebMvcTest;
 import org.springframework.boot.test.mock.mockito.MockBean;
 import org.springframework.context.annotation.Import;
 import org.springframework.http.MediaType;
+import org.springframework.mock.web.MockMultipartFile;
+import org.springframework.web.multipart.MaxUploadSizeExceededException;
+import org.springframework.web.multipart.MultipartException;
+import org.springframework.web.multipart.MultipartFile;
+import org.springframework.web.bind.annotation.RequestPart;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
@@ -145,6 +158,113 @@ class GlobalExceptionHandlerTest {
         assertThat(body).doesNotContain("secret internal detail", "IllegalStateException", "trace");
     }
 
+    @Test
+    void applicationNotFoundMapsTo404() throws Exception {
+        mockMvc.perform(get("/test/application-not-found"))
+                .andExpect(status().isNotFound())
+                .andExpect(jsonPath("$.code").value("NOT_FOUND"))
+                .andExpect(jsonPath("$.message").value("Application not found"));
+    }
+
+    @Test
+    void loanProductNotFoundMapsTo404() throws Exception {
+        mockMvc.perform(get("/test/product-not-found"))
+                .andExpect(status().isNotFound())
+                .andExpect(jsonPath("$.code").value("NOT_FOUND"))
+                .andExpect(jsonPath("$.message").value("Product not found"));
+    }
+
+    @Test
+    void documentsMissingMapsTo409ListingTheTypes() throws Exception {
+        mockMvc.perform(get("/test/documents-missing"))
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.code").value("DOCUMENTS_MISSING"))
+                .andExpect(jsonPath("$.message").value("Missing documents - ADDRESS_PROOF, SALARY_SLIP"));
+    }
+
+    @Test
+    void applicationNotDraftMapsTo409() throws Exception {
+        mockMvc.perform(get("/test/not-draft"))
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.code").value("APPLICATION_NOT_DRAFT"))
+                .andExpect(jsonPath("$.message").value("Application is not in DRAFT"));
+    }
+
+    @Test
+    void invalidStatusTransitionMapsTo409() throws Exception {
+        mockMvc.perform(get("/test/bad-transition"))
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.code").value("INVALID_STATUS_TRANSITION"))
+                .andExpect(jsonPath("$.message").value("Cannot move application from DRAFT to DISBURSED"));
+    }
+
+    @Test
+    void invalidLoanRequestMapsTo400() throws Exception {
+        mockMvc.perform(get("/test/invalid-loan-request"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value("BAD_REQUEST"))
+                .andExpect(jsonPath("$.message").value("requestedAmount must be between 1 and 2"));
+    }
+
+    @Test
+    void missingMultipartPartReturns400WithPartName() throws Exception {
+        mockMvc.perform(multipart("/test/upload").param("kind", "x"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value("BAD_REQUEST"))
+                .andExpect(jsonPath("$.message").value("file is mandatory"));
+    }
+
+    @Test
+    void missingRequiredFormFieldReturns400WithFieldName() throws Exception {
+        MockMultipartFile file = new MockMultipartFile("file", "a.pdf", "application/pdf", new byte[] {1});
+
+        mockMvc.perform(multipart("/test/upload").file(file))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value("BAD_REQUEST"))
+                .andExpect(jsonPath("$.message").value("kind is mandatory"));
+    }
+
+    @Test
+    void completeMultipartRequestIsAccepted() throws Exception {
+        MockMultipartFile file = new MockMultipartFile("file", "a.pdf", "application/pdf", new byte[] {1});
+
+        mockMvc.perform(multipart("/test/upload").file(file).param("kind", "x"))
+                .andExpect(status().isOk());
+    }
+
+    @Test
+    void unparsableMultipartRequestReturns400WithoutInternalDetail() throws Exception {
+        String body = mockMvc.perform(get("/test/bad-multipart"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value("BAD_REQUEST"))
+                .andExpect(jsonPath("$.message").value("Request must be valid multipart/form-data"))
+                .andReturn().getResponse().getContentAsString();
+
+        assertThat(body).doesNotContain("boundary");
+    }
+
+    @Test
+    void concurrentModificationMapsTo409WithoutInternalDetail() throws Exception {
+        String body = mockMvc.perform(get("/test/optimistic-lock"))
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.code").value("CONFLICT"))
+                .andExpect(jsonPath("$.message").value("The resource was modified concurrently, please retry"))
+                .andReturn().getResponse().getContentAsString();
+
+        assertThat(body).doesNotContain("loan_applications", "Row was updated");
+    }
+
+    @Test
+    void oversizedUploadReturns413WithErrorShapeAndNoInternalDetail() throws Exception {
+        String body = mockMvc.perform(get("/test/too-large"))
+                .andExpect(status().isPayloadTooLarge())
+                .andExpect(jsonPath("$.code").value("PAYLOAD_TOO_LARGE"))
+                .andExpect(jsonPath("$.message").value("Uploaded file is too large"))
+                .andReturn().getResponse().getContentAsString();
+
+        assertThat(body).doesNotContain("MaxUploadSizeExceededException", "internal limit detail");
+    }
+
     @RestController
     static class ThrowingController {
 
@@ -184,6 +304,57 @@ class GlobalExceptionHandlerTest {
         @GetMapping("/test/enum")
         String enumParam(@RequestParam LinkedProductType productType) {
             return productType.name();
+        }
+
+        @GetMapping("/test/application-not-found")
+        String applicationNotFound() {
+            throw new ApplicationNotFoundException();
+        }
+
+        @GetMapping("/test/product-not-found")
+        String productNotFound() {
+            throw new LoanProductNotFoundException();
+        }
+
+        @GetMapping("/test/documents-missing")
+        String documentsMissing() {
+            throw new DocumentsMissingException(List.of("ADDRESS_PROOF", "SALARY_SLIP"));
+        }
+
+        @GetMapping("/test/not-draft")
+        String notDraft() {
+            throw new ApplicationNotDraftException();
+        }
+
+        @GetMapping("/test/bad-transition")
+        String badTransition() {
+            throw new InvalidStatusTransitionException("DRAFT", "DISBURSED");
+        }
+
+        @GetMapping("/test/invalid-loan-request")
+        String invalidLoanRequest() {
+            throw new InvalidLoanRequestException("requestedAmount must be between 1 and 2");
+        }
+
+        @PostMapping(value = "/test/upload", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
+        String upload(@RequestPart MultipartFile file, @RequestParam String kind) {
+            return kind;
+        }
+
+        @GetMapping("/test/bad-multipart")
+        String badMultipart() {
+            throw new MultipartException("missing boundary");
+        }
+
+        @GetMapping("/test/optimistic-lock")
+        String optimisticLock() {
+            throw new org.springframework.orm.ObjectOptimisticLockingFailureException("loan_applications",
+                    "Row was updated by another transaction");
+        }
+
+        @GetMapping("/test/too-large")
+        String tooLarge() {
+            throw new MaxUploadSizeExceededException(1L, new IllegalStateException("internal limit detail"));
         }
 
         @GetMapping("/test/boom")
