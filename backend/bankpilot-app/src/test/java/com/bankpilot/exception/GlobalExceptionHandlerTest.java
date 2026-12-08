@@ -10,6 +10,9 @@ import com.bankpilot.auth.exception.InvalidCredentialsException;
 import com.bankpilot.auth.exception.UnauthorizedException;
 import com.bankpilot.auth.exception.UsernameTakenException;
 import com.bankpilot.auth.service.AuthService;
+import com.bankpilot.profile.entity.LinkedProductType;
+import com.bankpilot.profile.exception.ProfileNotFoundException;
+import java.util.UUID;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotBlank;
 import org.junit.jupiter.api.Test;
@@ -21,8 +24,10 @@ import org.springframework.context.annotation.Import;
 import org.springframework.http.MediaType;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 @WebMvcTest(GlobalExceptionHandlerTest.ThrowingController.class)
@@ -91,6 +96,46 @@ class GlobalExceptionHandlerTest {
     }
 
     @Test
+    void profileNotFoundMapsTo404() throws Exception {
+        mockMvc.perform(get("/test/profile-not-found"))
+                .andExpect(status().isNotFound())
+                .andExpect(jsonPath("$.code").value("NOT_FOUND"))
+                .andExpect(jsonPath("$.message").value("Profile not found"));
+    }
+
+    @Test
+    void nonUuidPathVariableReturns400() throws Exception {
+        String body = mockMvc.perform(get("/test/uuid/not-a-uuid"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value("BAD_REQUEST"))
+                .andExpect(jsonPath("$.message").value("id is invalid"))
+                .andReturn().getResponse().getContentAsString();
+
+        assertThat(body).doesNotContain("MethodArgumentTypeMismatchException", "java.util.UUID");
+    }
+
+    @Test
+    void validUuidPathVariableIsAccepted() throws Exception {
+        UUID id = UUID.randomUUID();
+
+        mockMvc.perform(get("/test/uuid/" + id)).andExpect(status().isOk());
+    }
+
+    @Test
+    void invalidEnumRequestParameterReturns400() throws Exception {
+        mockMvc.perform(get("/test/enum").param("productType", "FOO"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value("BAD_REQUEST"))
+                .andExpect(jsonPath("$.message").value("productType is invalid"));
+    }
+
+    @Test
+    void validEnumRequestParameterIsAccepted() throws Exception {
+        mockMvc.perform(get("/test/enum").param("productType", "LOAN"))
+                .andExpect(status().isOk());
+    }
+
+    @Test
     void unexpectedExceptionReturnsGeneric500WithoutInternalDetail() throws Exception {
         String body = mockMvc.perform(get("/test/boom"))
                 .andExpect(status().isInternalServerError())
@@ -124,6 +169,21 @@ class GlobalExceptionHandlerTest {
         @GetMapping("/test/unauthorized")
         String unauthorized() {
             throw new UnauthorizedException();
+        }
+
+        @GetMapping("/test/profile-not-found")
+        String profileNotFound() {
+            throw new ProfileNotFoundException();
+        }
+
+        @GetMapping("/test/uuid/{id}")
+        String uuid(@PathVariable UUID id) {
+            return id.toString();
+        }
+
+        @GetMapping("/test/enum")
+        String enumParam(@RequestParam LinkedProductType productType) {
+            return productType.name();
         }
 
         @GetMapping("/test/boom")
