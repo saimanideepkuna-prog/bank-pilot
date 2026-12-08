@@ -1,5 +1,6 @@
 package com.bankpilot.auth.security;
 
+import static org.hamcrest.Matchers.not;
 import static org.springframework.http.HttpMethod.GET;
 import static org.springframework.http.HttpMethod.POST;
 import static org.springframework.http.HttpMethod.PUT;
@@ -45,12 +46,18 @@ class ContractEndpointsEnforcementTest {
     private String customerKey;
     private String employeeKey;
 
-    static Stream<Arguments> contractEndpoints() {
+    /** Contract 01 is served by the real ProfileController; only key enforcement is asserted here. */
+    static Stream<Arguments> realProfileEndpoints() {
         return Stream.of(
                 Arguments.of(POST, "/profiles"),
                 Arguments.of(GET, "/profiles/" + ID),
                 Arguments.of(GET, "/profiles/" + ID + "/linked-products"),
-                Arguments.of(POST, "/profiles/" + ID + "/linked-products"),
+                Arguments.of(POST, "/profiles/" + ID + "/linked-products"));
+    }
+
+    /** Contracts 02-04 are still served by the test-only ContractStubController. */
+    static Stream<Arguments> stubbedEndpoints() {
+        return Stream.of(
                 Arguments.of(GET, "/loan-products"),
                 Arguments.of(POST, "/loan-needs/analyze"),
                 Arguments.of(POST, "/loan-applications"),
@@ -105,6 +112,10 @@ class ContractEndpointsEnforcementTest {
         return mockMvc.perform(builder);
     }
 
+    static Stream<Arguments> contractEndpoints() {
+        return Stream.concat(realProfileEndpoints(), stubbedEndpoints());
+    }
+
     @ParameterizedTest(name = "{0} {1} without key -> 401")
     @MethodSource("contractEndpoints")
     void missingKeyReturns401(HttpMethod method, String path) throws Exception {
@@ -123,25 +134,51 @@ class ContractEndpointsEnforcementTest {
     }
 
     @ParameterizedTest(name = "{0} {1} with valid customer key -> 2xx")
-    @MethodSource("contractEndpoints")
+    @MethodSource("stubbedEndpoints")
     void validCustomerKeyIsAccepted(HttpMethod method, String path) throws Exception {
         call(method, path, customerKey).andExpect(status().is2xxSuccessful());
     }
 
     @ParameterizedTest(name = "{0} {1} with valid employee key -> 2xx")
-    @MethodSource("contractEndpoints")
+    @MethodSource("stubbedEndpoints")
     void validEmployeeKeyHasSameAccess(HttpMethod method, String path) throws Exception {
         call(method, path, employeeKey).andExpect(status().is2xxSuccessful());
     }
 
     @ParameterizedTest(name = "{0} {1} with replaced key -> 401")
-    @MethodSource("contractEndpoints")
+    @MethodSource("stubbedEndpoints")
     void replacedKeyReturns401(HttpMethod method, String path) throws Exception {
-        Map<String, Object> login = Map.of("username", customerUsername, "password", PASSWORD);
-        String newKey = apiKeyFrom("/auth/login", new LinkedHashMap<>(login), 200);
+        String newKey = replaceCustomerKey();
 
         call(method, path, customerKey).andExpect(status().isUnauthorized());
         call(method, path, newKey).andExpect(status().is2xxSuccessful());
+    }
+
+    @ParameterizedTest(name = "{0} {1} (real endpoint) with valid customer key -> not 401")
+    @MethodSource("realProfileEndpoints")
+    void realProfileEndpointAcceptsCustomerKey(HttpMethod method, String path) throws Exception {
+        // The body is absent or the profile id is unknown, so 400/404 is expected; only the key check matters.
+        call(method, path, customerKey).andExpect(status().is(not(401)));
+    }
+
+    @ParameterizedTest(name = "{0} {1} (real endpoint) with valid employee key -> not 401")
+    @MethodSource("realProfileEndpoints")
+    void realProfileEndpointGivesEmployeeSameAccess(HttpMethod method, String path) throws Exception {
+        call(method, path, employeeKey).andExpect(status().is(not(401)));
+    }
+
+    @ParameterizedTest(name = "{0} {1} (real endpoint) with replaced key -> 401")
+    @MethodSource("realProfileEndpoints")
+    void realProfileEndpointRejectsReplacedKey(HttpMethod method, String path) throws Exception {
+        String newKey = replaceCustomerKey();
+
+        call(method, path, customerKey).andExpect(status().isUnauthorized());
+        call(method, path, newKey).andExpect(status().is(not(401)));
+    }
+
+    private String replaceCustomerKey() throws Exception {
+        Map<String, Object> login = Map.of("username", customerUsername, "password", PASSWORD);
+        return apiKeyFrom("/auth/login", new LinkedHashMap<>(login), 200);
     }
 
     @Test

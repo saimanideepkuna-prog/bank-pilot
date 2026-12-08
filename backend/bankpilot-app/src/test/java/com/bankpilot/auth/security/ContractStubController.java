@@ -6,31 +6,13 @@ import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RestController;
 
-/** Test-only stand-in exposing every path/method of contracts 01-04, whose real controllers do not exist yet. */
+/**
+ * Test-only stand-in exposing every path/method of contracts 02-04, whose real controllers do not exist yet.
+ * Contract 01 (customer profile) is implemented by the real ProfileController and is deliberately not stubbed.
+ */
 @TestComponent
 @RestController
 class ContractStubController {
-
-    // 01 customer profile
-    @PostMapping("/profiles")
-    String createProfile() {
-        return "ok";
-    }
-
-    @GetMapping("/profiles/{profileId}")
-    String getProfile() {
-        return "ok";
-    }
-
-    @GetMapping("/profiles/{profileId}/linked-products")
-    String listLinkedProducts() {
-        return "ok";
-    }
-
-    @PostMapping("/profiles/{profileId}/linked-products")
-    String linkProduct() {
-        return "ok";
-    }
 
     // 02 loan application
     @GetMapping("/loan-products")
