@@ -137,3 +137,105 @@ h3 {
 .bp-site-footer a {
   color: #fff;
 }
+
+/* Loan journey: stepper, result panels, details lists */
+.bp-stepper {
+  display: flex;
+  gap: 0.5rem;
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.bp-step {
+  flex: 1 1 0;
+  min-width: 0;
+}
+
+.bp-step-button {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  width: 100%;
+  padding: 0.6rem 0.8rem;
+  background: #fff;
+  border: 1px solid var(--bp-border);
+  border-bottom: 3px solid var(--bp-border);
+  border-radius: 0.5rem;
+  color: var(--bp-muted);
+  text-align: left;
+}
+
+.bp-step-button:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
+.bp-step-number {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 1.8rem;
+  height: 1.8rem;
+  border-radius: 50%;
+  background: var(--bp-page-bg);
+  border: 1px solid var(--bp-border);
+  font-weight: 700;
+  font-size: 0.85rem;
+}
+
+.bp-step-label {
+  display: block;
+  font-weight: 600;
+  color: var(--bp-text);
+}
+
+.bp-step-hint {
+  font-size: 0.75rem;
+}
+
+.bp-step.is-current .bp-step-button {
+  border-bottom-color: var(--bp-accent);
+  box-shadow: 0 4px 14px rgba(11, 61, 145, 0.12);
+}
+
+.bp-step.is-current .bp-step-number {
+  background: var(--bp-primary);
+  border-color: var(--bp-primary);
+  color: #fff;
+}
+
+.bp-step.is-complete .bp-step-number {
+  background: #198754;
+  border-color: #198754;
+  color: #fff;
+}
+
+.bp-result {
+  background: var(--bp-page-bg);
+  border-radius: 0.6rem;
+  padding: 1.25rem;
+}
+
+.bp-stat-label {
+  font-size: 0.75rem;
+  color: var(--bp-muted);
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+
+.bp-stat {
+  font-size: 1.15rem;
+  font-weight: 700;
+  color: var(--bp-primary-dark);
+}
+
+.bp-details dt {
+  color: var(--bp-muted);
+  font-weight: 600;
+}
+
+.bp-details dd {
+  margin-bottom: 0.5rem;
+}
