@@ -1,0 +1,1456 @@
+{
+  "info": {
+    "name": "BankPilot - End-to-End Demo Journey (Priya, home renovation loan)",
+    "description": "Runs the whole docs/flow.md journey in order: onboard, guidance, apply, documents, notifications, submit, branch and officer booking, urgency, status tracking, linked loan and feedback. Run once, top to bottom, with the Collection Runner against a freshly started backend; variables are saved automatically. The file fields use sample-document.pdf and sample-salary-slip-mismatch.pdf from docs/postman.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "auth": {
+    "type": "apikey",
+    "apikey": [
+      {
+        "key": "key",
+        "value": "x-api-key",
+        "type": "string"
+      },
+      {
+        "key": "value",
+        "value": "{{apiKey}}",
+        "type": "string"
+      },
+      {
+        "key": "in",
+        "value": "header",
+        "type": "string"
+      }
+    ]
+  },
+  "variable": [
+    {
+      "key": "baseUrl",
+      "value": "http://localhost:8080/api/v1"
+    },
+    {
+      "key": "password",
+      "value": "Pass@1234"
+    },
+    {
+      "key": "username",
+      "value": ""
+    },
+    {
+      "key": "email",
+      "value": ""
+    },
+    {
+      "key": "apiKey",
+      "value": ""
+    },
+    {
+      "key": "profileId",
+      "value": ""
+    },
+    {
+      "key": "productId",
+      "value": ""
+    },
+    {
+      "key": "applicationId",
+      "value": ""
+    },
+    {
+      "key": "notificationId",
+      "value": ""
+    },
+    {
+      "key": "branchId",
+      "value": ""
+    },
+    {
+      "key": "officerId",
+      "value": ""
+    },
+    {
+      "key": "slotStart",
+      "value": ""
+    },
+    {
+      "key": "slotStart2",
+      "value": ""
+    },
+    {
+      "key": "bookingId",
+      "value": ""
+    },
+    {
+      "key": "deadline",
+      "value": ""
+    },
+    {
+      "key": "pollCount",
+      "value": "0"
+    }
+  ],
+  "item": [
+    {
+      "name": "1. Onboard (Act 1)",
+      "item": [
+        {
+          "name": "Sign up CUSTOMER (saves apiKey + profileId)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/auth/signup",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "auth",
+                "signup"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"userType\": \"CUSTOMER\",\n  \"name\": \"Priya Sharma\",\n  \"email\": \"{{email}}\",\n  \"phone\": \"+919876543210\",\n  \"username\": \"{{username}}\",\n  \"password\": \"{{password}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "auth": {
+              "type": "noauth"
+            }
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const id = Date.now().toString().slice(-8);",
+                  "pm.collectionVariables.set('username', 'priya' + id);",
+                  "pm.collectionVariables.set('email', 'priya' + id + '@example.com');"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 201', () => pm.response.to.have.status(201));",
+                  "const b = pm.response.json();",
+                  "pm.test('Returns apiKey and profileId', () => { pm.expect(b.apiKey).to.be.a('string'); pm.expect(b.profileId).to.be.a('string'); });",
+                  "pm.collectionVariables.set('apiKey', b.apiKey);",
+                  "pm.collectionVariables.set('profileId', b.profileId);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Get current user (GET /auth/me)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/auth/me",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "auth",
+                "me"
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 200', () => pm.response.to.have.status(200));",
+                  "pm.test('userType is CUSTOMER', () => pm.expect(pm.response.json().userType).to.eql('CUSTOMER'));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Get profile (GET /profiles/{profileId})",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/profiles/{{profileId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "profiles",
+                "{{profileId}}"
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 200', () => pm.response.to.have.status(200));",
+                  "const b = pm.response.json();",
+                  "pm.test('Profile matches signup', () => pm.expect(b.profileId).to.eql(pm.collectionVariables.get('profileId')));",
+                  "pm.test('Has name', () => pm.expect(b.name).to.eql('Priya Sharma'));"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "2. Get guidance (Act 2)",
+      "item": [
+        {
+          "name": "Analyze need (saves productId)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/loan-needs/analyze",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "loan-needs",
+                "analyze"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"profileId\": \"{{profileId}}\",\n  \"description\": \"I need money for home renovation\",\n  \"monthlyIncome\": 85000,\n  \"requestedAmount\": 800000\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 200', () => pm.response.to.have.status(200));",
+                  "const b = pm.response.json();",
+                  "pm.test('Suggests a product', () => pm.expect(b.suggestedProduct).to.be.an('object'));",
+                  "pm.test('Has required documents and reasons', () => { pm.expect(b.requiredDocuments).to.be.an('array').that.is.not.empty; pm.expect(b.reasons).to.be.an('array').that.is.not.empty; });",
+                  "pm.collectionVariables.set('productId', b.suggestedProduct.productId);"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "3. Apply (Act 3)",
+      "item": [
+        {
+          "name": "Create application - 201 DRAFT (saves applicationId)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/loan-applications",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "loan-applications"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"profileId\": \"{{profileId}}\",\n  \"productId\": \"{{productId}}\",\n  \"requestedAmount\": 800000,\n  \"tenureMonths\": 36,\n  \"purpose\": \"Home renovation\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 201', () => pm.response.to.have.status(201));",
+                  "const b = pm.response.json();",
+                  "pm.test('status is DRAFT', () => pm.expect(b.status).to.eql('DRAFT'));",
+                  "pm.collectionVariables.set('applicationId', b.applicationId);"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "4. Documents (Act 4)",
+      "item": [
+        {
+          "name": "Upload ID_PROOF",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/loan-applications/{{applicationId}}/documents",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "loan-applications",
+                "{{applicationId}}",
+                "documents"
+              ]
+            },
+            "body": {
+              "mode": "formdata",
+              "formdata": [
+                {
+                  "key": "documentType",
+                  "value": "ID_PROOF",
+                  "type": "text"
+                },
+                {
+                  "key": "file",
+                  "type": "file",
+                  "src": "sample-document.pdf"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 201', () => pm.response.to.have.status(201));",
+                  "const b = pm.response.json();",
+                  "pm.test('documentType is ID_PROOF', () => pm.expect(b.documentType).to.eql('ID_PROOF'));",
+                  "pm.test('Has documentId', () => pm.expect(b.documentId).to.be.a('string'));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Upload SALARY_SLIP",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/loan-applications/{{applicationId}}/documents",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "loan-applications",
+                "{{applicationId}}",
+                "documents"
+              ]
+            },
+            "body": {
+              "mode": "formdata",
+              "formdata": [
+                {
+                  "key": "documentType",
+                  "value": "SALARY_SLIP",
+                  "type": "text"
+                },
+                {
+                  "key": "file",
+                  "type": "file",
+                  "src": "sample-salary-slip-mismatch.pdf"
+                }
+              ]
+            },
+            "description": "File name contains 'mismatch', so the mock validator flags this salary slip NEEDS_REVIEW."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 201', () => pm.response.to.have.status(201));",
+                  "const b = pm.response.json();",
+                  "pm.test('documentType is SALARY_SLIP', () => pm.expect(b.documentType).to.eql('SALARY_SLIP'));",
+                  "pm.test('Has documentId', () => pm.expect(b.documentId).to.be.a('string'));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Status - salary slip NEEDS_REVIEW, address proof pending",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/loan-applications/{{applicationId}}/status",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "loan-applications",
+                "{{applicationId}}",
+                "status"
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 200', () => pm.response.to.have.status(200));",
+                  "const b = pm.response.json();",
+                  "pm.test('status is DRAFT', () => pm.expect(b.status).to.eql('DRAFT'));",
+                  "const slip = b.documents.find(d => d.documentType === 'SALARY_SLIP');",
+                  "pm.test('Salary slip is NEEDS_REVIEW with issues', () => { pm.expect(slip).to.be.an('object'); pm.expect(slip.validationStatus).to.eql('NEEDS_REVIEW'); pm.expect(slip.issues).to.not.be.empty; });",
+                  "pm.test('ADDRESS_PROOF is pending', () => pm.expect(b.pendingItems).to.include('Upload ADDRESS_PROOF'));"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "5. Nudge (Act 5)",
+      "item": [
+        {
+          "name": "List notifications - document request (saves notificationId)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/profiles/{{profileId}}/notifications",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "profiles",
+                "{{profileId}}",
+                "notifications"
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 200', () => pm.response.to.have.status(200));",
+                  "const b = pm.response.json();",
+                  "pm.test('Returns an array', () => pm.expect(b).to.be.an('array'));",
+                  "const n = b.find(x => x.type === 'DOCUMENT_REQUEST');",
+                  "pm.test('Has a DOCUMENT_REQUEST notification for the application', () => { pm.expect(n).to.be.an('object'); pm.expect(n.applicationId).to.eql(pm.collectionVariables.get('applicationId')); });",
+                  "if (n) { pm.collectionVariables.set('notificationId', n.notificationId); }"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Mark notification as read",
+          "request": {
+            "method": "PUT",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/notifications/{{notificationId}}/read",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "notifications",
+                "{{notificationId}}",
+                "read"
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 200', () => pm.response.to.have.status(200));",
+                  "pm.test('read is true', () => pm.expect(pm.response.json().read).to.eql(true));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "List unread notifications only",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/profiles/{{profileId}}/notifications?unreadOnly=true",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "profiles",
+                "{{profileId}}",
+                "notifications"
+              ],
+              "query": [
+                {
+                  "key": "unreadOnly",
+                  "value": "true"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 200', () => pm.response.to.have.status(200));",
+                  "pm.test('Read notification is excluded', () => pm.expect(pm.response.json().map(n => n.notificationId)).to.not.include(pm.collectionVariables.get('notificationId')));"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "6. Complete and submit (Act 6)",
+      "item": [
+        {
+          "name": "Upload ADDRESS_PROOF",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/loan-applications/{{applicationId}}/documents",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "loan-applications",
+                "{{applicationId}}",
+                "documents"
+              ]
+            },
+            "body": {
+              "mode": "formdata",
+              "formdata": [
+                {
+                  "key": "documentType",
+                  "value": "ADDRESS_PROOF",
+                  "type": "text"
+                },
+                {
+                  "key": "file",
+                  "type": "file",
+                  "src": "sample-document.pdf"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 201', () => pm.response.to.have.status(201));",
+                  "const b = pm.response.json();",
+                  "pm.test('documentType is ADDRESS_PROOF', () => pm.expect(b.documentType).to.eql('ADDRESS_PROOF'));",
+                  "pm.test('Has documentId', () => pm.expect(b.documentId).to.be.a('string'));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Upload BANK_STATEMENT",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/loan-applications/{{applicationId}}/documents",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "loan-applications",
+                "{{applicationId}}",
+                "documents"
+              ]
+            },
+            "body": {
+              "mode": "formdata",
+              "formdata": [
+                {
+                  "key": "documentType",
+                  "value": "BANK_STATEMENT",
+                  "type": "text"
+                },
+                {
+                  "key": "file",
+                  "type": "file",
+                  "src": "sample-document.pdf"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 201', () => pm.response.to.have.status(201));",
+                  "const b = pm.response.json();",
+                  "pm.test('documentType is BANK_STATEMENT', () => pm.expect(b.documentType).to.eql('BANK_STATEMENT'));",
+                  "pm.test('Has documentId', () => pm.expect(b.documentId).to.be.a('string'));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Submit application - 200 SUBMITTED",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/loan-applications/{{applicationId}}/submit",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "loan-applications",
+                "{{applicationId}}",
+                "submit"
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 200', () => pm.response.to.have.status(200));",
+                  "pm.test('status is SUBMITTED', () => pm.expect(pm.response.json().status).to.eql('SUBMITTED'));"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "7. Human help (Act 7)",
+      "item": [
+        {
+          "name": "Find branches by pinCode (saves branchId)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/branches?pinCode=560001",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "branches"
+              ],
+              "query": [
+                {
+                  "key": "pinCode",
+                  "value": "560001"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 200', () => pm.response.to.have.status(200));",
+                  "const b = pm.response.json();",
+                  "pm.test('Non-empty, sorted by distance', () => { pm.expect(b).to.be.an('array').that.is.not.empty; const d = b.map(x => x.distanceKm); pm.expect(d).to.eql([...d].sort((x, y) => x - y)); });",
+                  "pm.test('Has contract fields', () => ['branchId','name','locationType','address','pinCode','latitude','longitude','distanceKm','workingHours','services'].forEach(k => pm.expect(b[0]).to.have.property(k)));",
+                  "pm.collectionVariables.set('branchId', b[0].branchId);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Find ATMs by coordinates",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/branches?latitude=12.97&longitude=77.59&locationType=ATM",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "branches"
+              ],
+              "query": [
+                {
+                  "key": "latitude",
+                  "value": "12.97"
+                },
+                {
+                  "key": "longitude",
+                  "value": "77.59"
+                },
+                {
+                  "key": "locationType",
+                  "value": "ATM"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 200', () => pm.response.to.have.status(200));",
+                  "pm.test('Only ATMs', () => pm.response.json().forEach(x => pm.expect(x.locationType).to.eql('ATM')));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Find officers (saves officerId + slots)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/officers?productCategory=PERSONAL&branchId={{branchId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "officers"
+              ],
+              "query": [
+                {
+                  "key": "productCategory",
+                  "value": "PERSONAL"
+                },
+                {
+                  "key": "branchId",
+                  "value": "{{branchId}}"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 200', () => pm.response.to.have.status(200));",
+                  "const b = pm.response.json();",
+                  "pm.test('Non-empty list', () => pm.expect(b).to.be.an('array').that.is.not.empty);",
+                  "const o = b.find(x => x.availableSlots.length >= 2);",
+                  "pm.test('An officer has at least 2 available slots', () => pm.expect(o).to.be.an('object'));",
+                  "pm.test('Officers are at the branch and specialise in PERSONAL', () => b.forEach(x => { pm.expect(x.branchId).to.eql(pm.collectionVariables.get('branchId')); pm.expect(x.specializations).to.include('PERSONAL'); }));",
+                  "pm.collectionVariables.set('officerId', o.officerId);",
+                  "pm.collectionVariables.set('slotStart', o.availableSlots[0]);",
+                  "pm.collectionVariables.set('slotStart2', o.availableSlots[1]);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Book VIDEO consultation - 201 CONFIRMED (saves bookingId)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/bookings",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "bookings"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"profileId\": \"{{profileId}}\",\n  \"officerId\": \"{{officerId}}\",\n  \"applicationId\": \"{{applicationId}}\",\n  \"mode\": \"VIDEO\",\n  \"slotStart\": \"{{slotStart}}\",\n  \"topic\": \"Home renovation loan\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 201', () => pm.response.to.have.status(201));",
+                  "const b = pm.response.json();",
+                  "pm.test('CONFIRMED with meetingLink and no branchId', () => { pm.expect(b.status).to.eql('CONFIRMED'); pm.expect(b.meetingLink).to.be.a('string').that.is.not.empty; pm.expect(b.branchId).to.eql(null); });",
+                  "pm.collectionVariables.set('bookingId', b.bookingId);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "NEGATIVE: book the same slot again -> 409 SLOT_UNAVAILABLE",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/bookings",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "bookings"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"profileId\": \"{{profileId}}\",\n  \"officerId\": \"{{officerId}}\",\n  \"mode\": \"VIDEO\",\n  \"slotStart\": \"{{slotStart}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 409', () => pm.response.to.have.status(409));",
+                  "pm.test('code is SLOT_UNAVAILABLE', () => pm.expect(pm.response.json().code).to.eql('SLOT_UNAVAILABLE'));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Booked slot no longer offered",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/officers?productCategory=PERSONAL&branchId={{branchId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "officers"
+              ],
+              "query": [
+                {
+                  "key": "productCategory",
+                  "value": "PERSONAL"
+                },
+                {
+                  "key": "branchId",
+                  "value": "{{branchId}}"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 200', () => pm.response.to.have.status(200));",
+                  "const o = pm.response.json().find(x => x.officerId === pm.collectionVariables.get('officerId'));",
+                  "pm.test('Booked slot removed from availableSlots', () => pm.expect(o.availableSlots).to.not.include(pm.collectionVariables.get('slotStart')));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Book BRANCH_VISIT - 201 CONFIRMED",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/bookings",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "bookings"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"profileId\": \"{{profileId}}\",\n  \"officerId\": \"{{officerId}}\",\n  \"mode\": \"BRANCH_VISIT\",\n  \"slotStart\": \"{{slotStart2}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 201', () => pm.response.to.have.status(201));",
+                  "const b = pm.response.json();",
+                  "pm.test('CONFIRMED with branchId and no meetingLink', () => { pm.expect(b.status).to.eql('CONFIRMED'); pm.expect(b.branchId).to.eql(pm.collectionVariables.get('branchId')); pm.expect(b.meetingLink).to.eql(null); });"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "8. Urgency (Act 8)",
+      "item": [
+        {
+          "name": "Set priority URGENT with alternatives",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/loan-applications/{{applicationId}}/priority",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "loan-applications",
+                "{{applicationId}}",
+                "priority"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"priority\": \"URGENT\",\n  \"reason\": \"Renovation contractor needs advance\",\n  \"deadline\": \"{{deadline}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const d = new Date(Date.now() + 7 * 24 * 3600 * 1000);",
+                  "pm.collectionVariables.set('deadline', d.toISOString().slice(0, 10));"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 200', () => pm.response.to.have.status(200));",
+                  "const b = pm.response.json();",
+                  "pm.test('URGENT with alternative suggestions', () => { pm.expect(b.priority).to.eql('URGENT'); pm.expect(b.alternativeSuggestions).to.be.an('array').that.is.not.empty; });"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "9. Track (Act 9)",
+      "item": [
+        {
+          "name": "Poll status until DISBURSED",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/loan-applications/{{applicationId}}/status",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "loan-applications",
+                "{{applicationId}}",
+                "status"
+              ]
+            },
+            "description": "Re-sends itself about every 4 s (max 12 times) until DISBURSED. Needs the Collection Runner or newman."
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "// The backend auto-progresses SUBMITTED > UNDER_REVIEW > APPROVED > DISBURSED (about 5 s per step).",
+                  "if (Number(pm.collectionVariables.get('pollCount') || 0) > 0) { setTimeout(function () {}, 4000); }"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 200', () => pm.response.to.have.status(200));",
+                  "const b = pm.response.json();",
+                  "const polls = Number(pm.collectionVariables.get('pollCount') || 0) + 1;",
+                  "pm.collectionVariables.set('pollCount', String(polls));",
+                  "if (b.status !== 'DISBURSED' && polls < 12) { pm.execution.setNextRequest(pm.info.requestName); }",
+                  "else { pm.collectionVariables.set('pollCount', '0'); pm.test('Application reaches DISBURSED', () => pm.expect(b.status).to.eql('DISBURSED')); }"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Notifications - status updates",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/profiles/{{profileId}}/notifications?type=STATUS_UPDATE",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "profiles",
+                "{{profileId}}",
+                "notifications"
+              ],
+              "query": [
+                {
+                  "key": "type",
+                  "value": "STATUS_UPDATE"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 200', () => pm.response.to.have.status(200));",
+                  "const b = pm.response.json();",
+                  "pm.test('Has STATUS_UPDATE notifications', () => { pm.expect(b).to.be.an('array').that.is.not.empty; b.forEach(n => pm.expect(n.type).to.eql('STATUS_UPDATE')); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Notifications - urgent alert",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/profiles/{{profileId}}/notifications?type=URGENT_ALERT",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "profiles",
+                "{{profileId}}",
+                "notifications"
+              ],
+              "query": [
+                {
+                  "key": "type",
+                  "value": "URGENT_ALERT"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 200', () => pm.response.to.have.status(200));",
+                  "pm.test('Returns an array', () => pm.expect(pm.response.json()).to.be.an('array'));"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "10. Outcome (Act 10)",
+      "item": [
+        {
+          "name": "Linked products - new LOAN entry",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/profiles/{{profileId}}/linked-products",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "profiles",
+                "{{profileId}}",
+                "linked-products"
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 200', () => pm.response.to.have.status(200));",
+                  "const b = pm.response.json();",
+                  "const loan = b.find(p => p.productType === 'LOAN' && p.applicationId === pm.collectionVariables.get('applicationId'));",
+                  "pm.test('Disbursed loan is linked to the application', () => { pm.expect(loan).to.be.an('object'); pm.expect(loan.productNumber).to.be.a('string').that.is.not.empty; });"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "11. Feedback (Act 11)",
+      "item": [
+        {
+          "name": "Feedback on consultation - 201",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/feedback",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "feedback"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"profileId\": \"{{profileId}}\",\n  \"targetType\": \"CONSULTATION\",\n  \"targetId\": \"{{bookingId}}\",\n  \"rating\": 5,\n  \"comment\": \"Very helpful officer\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 201', () => pm.response.to.have.status(201));",
+                  "const b = pm.response.json();",
+                  "pm.test('Recorded', () => { pm.expect(b.feedbackId).to.be.a('string'); pm.expect(b.rating).to.eql(5); pm.expect(b.targetType).to.eql('CONSULTATION'); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Feedback on AI guidance - 201",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/feedback",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "feedback"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"profileId\": \"{{profileId}}\",\n  \"targetType\": \"AI_GUIDANCE\",\n  \"targetId\": \"{{applicationId}}\",\n  \"rating\": 4\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 201', () => pm.response.to.have.status(201));",
+                  "pm.test('targetType is AI_GUIDANCE', () => pm.expect(pm.response.json().targetType).to.eql('AI_GUIDANCE'));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "NEGATIVE: rating 6 -> 400",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/feedback",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "feedback"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"profileId\": \"{{profileId}}\",\n  \"targetType\": \"CONSULTATION\",\n  \"targetId\": \"{{bookingId}}\",\n  \"rating\": 6\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 400', () => pm.response.to.have.status(400));",
+                  "pm.test('Has code and message', () => { const b = pm.response.json(); pm.expect(b).to.have.property('code'); pm.expect(b).to.have.property('message'); });"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "12. API key enforcement",
+      "item": [
+        {
+          "name": "GET /branches with invalid key -> 401",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "x-api-key",
+                "value": "invalid-key"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/branches?pinCode=560001",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "branches"
+              ],
+              "query": [
+                {
+                  "key": "pinCode",
+                  "value": "560001"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 401', () => pm.response.to.have.status(401));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "POST /bookings with no key -> 401",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/bookings",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "bookings"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"profileId\": \"{{profileId}}\",\n  \"officerId\": \"OFF-101\",\n  \"mode\": \"VIDEO\",\n  \"slotStart\": \"2030-01-01T10:00:00Z\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "auth": {
+              "type": "noauth"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 401', () => pm.response.to.have.status(401));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "GET /profiles/{id}/notifications with no key -> 401",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/profiles/{{profileId}}/notifications",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "profiles",
+                "{{profileId}}",
+                "notifications"
+              ]
+            },
+            "auth": {
+              "type": "noauth"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 401', () => pm.response.to.have.status(401));"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}
