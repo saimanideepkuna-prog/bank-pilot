@@ -1,0 +1,130 @@
+<app-site-header />
+
+<main class="bp-main">
+  <div class="container">
+    <div class="row justify-content-center">
+      <div class="col-12 col-md-10 col-lg-7 col-xl-6">
+        <section class="card bp-card p-4 p-md-5" aria-labelledby="signup-title">
+          <h1 id="signup-title" class="h3 fw-bold mb-1">Create your BankPilot account</h1>
+          <p class="text-secondary mb-4">Sign up to apply for loans, upload documents and book officer consultations.</p>
+
+          @if (step() === 'details') {
+          <form [formGroup]="form" (ngSubmit)="submit()" novalidate>
+            <fieldset class="mb-4">
+              <legend class="form-label fs-6">I am a</legend>
+              <div class="d-flex flex-wrap gap-4">
+                <div class="form-check">
+                  <input id="type-customer" class="form-check-input" type="radio" formControlName="userType" value="CUSTOMER" />
+                  <label class="form-check-label" for="type-customer">Customer</label>
+                </div>
+                <div class="form-check">
+                  <input id="type-employee" class="form-check-input" type="radio" formControlName="userType" value="BANK_EMPLOYEE" />
+                  <label class="form-check-label" for="type-employee">Bank employee</label>
+                </div>
+              </div>
+            </fieldset>
+
+            @if (!isEmployee) {
+              <fieldset class="mb-4">
+                <legend class="form-label fs-6">Profile type</legend>
+                <div class="d-flex flex-wrap gap-4">
+                  <div class="form-check">
+                    <input id="profile-individual" class="form-check-input" type="radio" formControlName="profileType" value="INDIVIDUAL" />
+                    <label class="form-check-label" for="profile-individual">Individual</label>
+                  </div>
+                  <div class="form-check">
+                    <input id="profile-joint" class="form-check-input" type="radio" formControlName="profileType" value="JOINT" />
+                    <label class="form-check-label" for="profile-joint">Joint account holder</label>
+                  </div>
+                  <div class="form-check">
+                    <input id="profile-business" class="form-check-input" type="radio" formControlName="profileType" value="SMALL_BUSINESS" />
+                    <label class="form-check-label" for="profile-business">Small business</label>
+                  </div>
+                </div>
+              </fieldset>
+            }
+
+            <div class="row g-3">
+              <div class="col-12 col-md-6">
+                <label for="name" class="form-label">Full name</label>
+                <input id="name" type="text" class="form-control" [class.is-invalid]="error('name')"
+                  formControlName="name" autocomplete="name" />
+                @if (error('name'); as message) {
+                  <div id="name-error" class="invalid-feedback d-block">{{ message }}</div>
+                }
+              </div>
+
+              <div class="col-12 col-md-6">
+                <label for="email" class="form-label">Email</label>
+                <input id="email" type="email" class="form-control" [class.is-invalid]="error('email')"
+                  formControlName="email" autocomplete="email" />
+                @if (error('email'); as message) {
+                  <div id="email-error" class="invalid-feedback d-block">{{ message }}</div>
+                }
+              </div>
+
+              <div class="col-12 col-md-6">
+                <label for="phone" class="form-label">Phone number</label>
+                <input id="phone" type="tel" class="form-control" [class.is-invalid]="error('phone')"
+                  formControlName="phone" autocomplete="tel" placeholder="+919876543210" />
+                <div class="form-text">International format, starting with + and the country code.</div>
+                @if (error('phone'); as message) {
+                  <div id="phone-error" class="invalid-feedback d-block">{{ message }}</div>
+                }
+              </div>
+
+              @if (isEmployee) {
+                <div class="col-12 col-md-6">
+                  <label for="employeeId" class="form-label">Employee ID</label>
+                  <input id="employeeId" type="text" class="form-control" [class.is-invalid]="error('employeeId')"
+                    formControlName="employeeId" />
+                  @if (error('employeeId'); as message) {
+                    <div id="employeeId-error" class="invalid-feedback d-block">{{ message }}</div>
+                  }
+                </div>
+              }
+
+              <div class="col-12 col-md-6">
+                <label for="username" class="form-label">Username</label>
+                <input id="username" type="text" class="form-control" [class.is-invalid]="error('username')"
+                  formControlName="username" autocomplete="username" />
+                <div class="form-text">At least 4 characters. Usernames are case-sensitive.</div>
+                @if (error('username'); as message) {
+                  <div id="username-error" class="invalid-feedback d-block">{{ message }}</div>
+                }
+              </div>
+
+              <div class="col-12 col-md-6">
+                <label for="password" class="form-label">Password</label>
+                <input id="password" type="password" class="form-control" [class.is-invalid]="error('password')"
+                  formControlName="password" autocomplete="new-password" />
+                <div class="form-text">At least 8 characters, up to 72 bytes.</div>
+                @if (error('password'); as message) {
+                  <div id="password-error" class="invalid-feedback d-block">{{ message }}</div>
+                }
+              </div>
+            </div>
+
+            @if (errorMessage(); as message) {
+              <div class="alert alert-danger py-2 mt-4" role="alert">{{ message }}</div>
+            }
+
+            <button type="submit" class="btn btn-primary w-100 py-2 fw-semibold mt-4" [disabled]="submitting()">
+              {{ submitting() ? 'Creating account…' : 'Create account' }}
+            </button>
+          </form>
+
+          <p class="text-center text-secondary mt-4 mb-0">
+            Already have an account? <a routerLink="/login" class="fw-semibold">Sign in</a>
+          </p>
+          } @else {
+          <app-mfa-verification (verified)="onMfaVerified()" />
+          <button type="button" class="btn btn-link p-0 mt-2" (click)="backToDetails()">Back to details</button>
+          }
+        </section>
+      </div>
+    </div>
+  </div>
+</main>
+
+<app-site-footer />
