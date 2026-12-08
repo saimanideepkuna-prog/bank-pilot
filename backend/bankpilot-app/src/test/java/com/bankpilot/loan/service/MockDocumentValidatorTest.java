@@ -36,6 +36,14 @@ class MockDocumentValidatorTest {
     }
 
     @Test
+    void anEmptyFileIsInvalid() {
+        DocumentValidationResult result = validator.validate(DocumentType.ID_PROOF, "id.pdf", 0);
+
+        assertThat(result.status()).isEqualTo(ValidationStatus.INVALID);
+        assertThat(result.issues()).hasSize(1);
+    }
+
+    @Test
     void sameInputGivesTheSameResult() {
         assertThat(validator.validate(DocumentType.SALARY_SLIP, "mismatch.pdf", 1))
                 .isEqualTo(validator.validate(DocumentType.SALARY_SLIP, "mismatch.pdf", 1));

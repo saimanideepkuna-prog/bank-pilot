@@ -6,6 +6,7 @@ import com.bankpilot.loan.entity.LoanDocument;
 import com.bankpilot.loan.entity.ValidationStatus;
 import com.bankpilot.loan.exception.ApplicationNotFoundException;
 import com.bankpilot.loan.exception.InvalidLoanRequestException;
+import com.bankpilot.loan.event.DocumentUploadedEvent;
 import com.bankpilot.loan.repository.LoanApplicationRepository;
 import com.bankpilot.loan.repository.LoanDocumentRepository;
 import java.time.Instant;
@@ -13,14 +14,15 @@ import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
 import java.util.UUID;
 import java.util.regex.Pattern;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.multipart.MultipartFile;
 
 /**
  * Stores document metadata only; the uploaded bytes are never persisted and neither content nor file name is
- * logged. The uploaded document always starts as PENDING; the validator is the extension point the status API
- * will use to set the final validation status later.
+ * logged. The uploaded document is stored as PENDING; the status API computes the validation result on read
+ * through the {@link DocumentValidator}.
  */
 @Service
 @Transactional
@@ -33,12 +35,15 @@ public class LoanDocumentServiceImpl implements LoanDocumentService {
     private final LoanDocumentRepository documentRepository;
     private final LoanApplicationRepository applicationRepository;
     private final DocumentValidator documentValidator;
+    private final ApplicationEventPublisher eventPublisher;
 
     public LoanDocumentServiceImpl(LoanDocumentRepository documentRepository,
-            LoanApplicationRepository applicationRepository, DocumentValidator documentValidator) {
+            LoanApplicationRepository applicationRepository, DocumentValidator documentValidator,
+            ApplicationEventPublisher eventPublisher) {
         this.documentRepository = documentRepository;
         this.applicationRepository = applicationRepository;
         this.documentValidator = documentValidator;
+        this.eventPublisher = eventPublisher;
     }
 
     @Override
@@ -64,6 +69,7 @@ public class LoanDocumentServiceImpl implements LoanDocumentService {
         document.setIssues(new ArrayList<>());
         document.setUploadedAt(Instant.now().truncatedTo(ChronoUnit.MICROS));
         LoanDocument saved = documentRepository.save(document);
+        eventPublisher.publishEvent(new DocumentUploadedEvent(applicationId));
         return new DocumentResponse(saved.getDocumentId(), saved.getApplicationId(), saved.getDocumentType(),
                 saved.getFileName(), saved.getValidationStatus(), saved.getUploadedAt());
     }

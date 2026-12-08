@@ -13,6 +13,7 @@ import com.bankpilot.loan.exception.DocumentsMissingException;
 import com.bankpilot.loan.exception.InvalidLoanRequestException;
 import com.bankpilot.loan.exception.InvalidStatusTransitionException;
 import com.bankpilot.loan.exception.LoanProductNotFoundException;
+import com.bankpilot.loan.event.ApplicationStatusChangedEvent;
 import com.bankpilot.loan.repository.LoanApplicationRepository;
 import com.bankpilot.loan.repository.LoanDocumentRepository;
 import com.bankpilot.loan.repository.LoanProductRepository;
@@ -25,6 +26,7 @@ import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
 import java.util.UUID;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -39,15 +41,18 @@ public class LoanApplicationServiceImpl implements LoanApplicationService {
     private final LoanDocumentRepository documentRepository;
     private final ProfileService profileService;
     private final LoanAccountNumberGenerator accountNumberGenerator;
+    private final ApplicationEventPublisher eventPublisher;
 
     public LoanApplicationServiceImpl(LoanApplicationRepository applicationRepository,
             LoanProductRepository productRepository, LoanDocumentRepository documentRepository,
-            ProfileService profileService, LoanAccountNumberGenerator accountNumberGenerator) {
+            ProfileService profileService, LoanAccountNumberGenerator accountNumberGenerator,
+            ApplicationEventPublisher eventPublisher) {
         this.applicationRepository = applicationRepository;
         this.productRepository = productRepository;
         this.documentRepository = documentRepository;
         this.profileService = profileService;
         this.accountNumberGenerator = accountNumberGenerator;
+        this.eventPublisher = eventPublisher;
     }
 
     @Override
@@ -72,7 +77,9 @@ public class LoanApplicationServiceImpl implements LoanApplicationService {
         application.setStatus(ApplicationStatus.DRAFT);
         application.setPriority(ApplicationPriority.NORMAL);
         application.setRequiredDocuments(new ArrayList<>(product.getRequiredDocuments()));
-        application.setCreatedAt(Instant.now().truncatedTo(ChronoUnit.MICROS));
+        Instant now = Instant.now().truncatedTo(ChronoUnit.MICROS);
+        application.setCreatedAt(now);
+        application.setUpdatedAt(now);
         return toResponse(applicationRepository.save(application));
     }
 
@@ -93,7 +100,10 @@ public class LoanApplicationServiceImpl implements LoanApplicationService {
             throw new DocumentsMissingException(missing);
         }
         application.setStatus(ApplicationStatus.SUBMITTED);
-        return toResponse(applicationRepository.save(application));
+        application.setUpdatedAt(Instant.now().truncatedTo(ChronoUnit.MICROS));
+        LoanApplication saved = applicationRepository.save(application);
+        publishStatusChanged(saved);
+        return toResponse(saved);
     }
 
     @Override
@@ -106,6 +116,7 @@ public class LoanApplicationServiceImpl implements LoanApplicationService {
             default -> throw new InvalidStatusTransitionException(application.getStatus().name());
         };
         application.setStatus(next);
+        application.setUpdatedAt(Instant.now().truncatedTo(ChronoUnit.MICROS));
         if (next == ApplicationStatus.DISBURSED) {
             application.setLoanAccountNumber(newUniqueAccountNumber());
         }
@@ -115,6 +126,7 @@ public class LoanApplicationServiceImpl implements LoanApplicationService {
             profileService.linkDisbursedLoan(saved.getProfileId(), saved.getApplicationId(),
                     saved.getLoanAccountNumber());
         }
+        publishStatusChanged(saved);
         return toResponse(saved);
     }
 
@@ -126,7 +138,15 @@ public class LoanApplicationServiceImpl implements LoanApplicationService {
                     ApplicationStatus.REJECTED.name());
         }
         application.setStatus(ApplicationStatus.REJECTED);
-        return toResponse(applicationRepository.save(application));
+        application.setUpdatedAt(Instant.now().truncatedTo(ChronoUnit.MICROS));
+        LoanApplication saved = applicationRepository.save(application);
+        publishStatusChanged(saved);
+        return toResponse(saved);
+    }
+
+    private void publishStatusChanged(LoanApplication application) {
+        eventPublisher.publishEvent(new ApplicationStatusChangedEvent(application.getApplicationId(),
+                application.getProfileId(), application.getStatus()));
     }
 
     private LoanApplication find(UUID applicationId) {

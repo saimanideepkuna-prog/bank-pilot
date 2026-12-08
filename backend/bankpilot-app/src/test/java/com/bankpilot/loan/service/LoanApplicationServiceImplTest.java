@@ -41,6 +41,7 @@ import org.junit.jupiter.params.provider.EnumSource;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.context.ApplicationEventPublisher;
 
 @ExtendWith(MockitoExtension.class)
 class LoanApplicationServiceImplTest {
@@ -58,6 +59,8 @@ class LoanApplicationServiceImplTest {
     private ProfileService profileService;
     @Mock
     private LoanAccountNumberGenerator numberGenerator;
+    @Mock
+    private ApplicationEventPublisher eventPublisher;
     @InjectMocks
     private LoanApplicationServiceImpl service;
 

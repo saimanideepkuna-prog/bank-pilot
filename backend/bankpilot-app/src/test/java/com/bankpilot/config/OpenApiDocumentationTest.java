@@ -289,10 +289,17 @@ class OpenApiDocumentationTest {
     }
 
     @Test
-    void statusAndPriorityPathsBelongToAnotherTicketAndAreNotDocumented() throws Exception {
-        List<String> paths = fieldNamesOf(apiDocs().get("paths"));
+    void statusPriorityAndNotificationPathsAreDocumentedWithContractOperationIds() throws Exception {
+        JsonNode spec = apiDocs();
 
-        assertThat(paths).noneMatch(path -> path.endsWith("/status") || path.endsWith("/priority"));
+        assertThat(operation(spec, "/loan-applications/{applicationId}/status", "get").get("operationId").asText())
+                .isEqualTo("getApplicationStatus");
+        assertThat(operation(spec, "/loan-applications/{applicationId}/priority", "put").get("operationId")
+                .asText()).isEqualTo("setApplicationPriority");
+        assertThat(operation(spec, "/profiles/{profileId}/notifications", "get").get("operationId").asText())
+                .isEqualTo("listNotifications");
+        assertThat(operation(spec, "/notifications/{notificationId}/read", "put").get("operationId").asText())
+                .isEqualTo("markNotificationRead");
     }
 
     @Test

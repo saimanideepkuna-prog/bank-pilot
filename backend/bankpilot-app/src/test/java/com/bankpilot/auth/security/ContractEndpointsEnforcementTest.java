@@ -65,17 +65,23 @@ class ContractEndpointsEnforcementTest {
                 Arguments.of(POST, "/loan-applications/" + ID + "/documents"));
     }
 
-    static Stream<Arguments> realEndpoints() {
-        return Stream.concat(realProfileEndpoints(), realLoanEndpoints());
-    }
-
-    /** Contracts 03-04 are still served by the test-only ContractStubController. */
-    static Stream<Arguments> stubbedEndpoints() {
+    /** Contract 03 is served by the real notification controllers; only key enforcement is asserted here. */
+    static Stream<Arguments> realNotificationEndpoints() {
         return Stream.of(
                 Arguments.of(GET, "/loan-applications/" + ID + "/status"),
                 Arguments.of(PUT, "/loan-applications/" + ID + "/priority"),
                 Arguments.of(GET, "/profiles/" + ID + "/notifications"),
-                Arguments.of(PUT, "/notifications/" + ID + "/read"),
+                Arguments.of(PUT, "/notifications/" + ID + "/read"));
+    }
+
+    static Stream<Arguments> realEndpoints() {
+        return Stream.concat(Stream.concat(realProfileEndpoints(), realLoanEndpoints()),
+                realNotificationEndpoints());
+    }
+
+    /** Contract 04 is still served by the test-only ContractStubController. */
+    static Stream<Arguments> stubbedEndpoints() {
+        return Stream.of(
                 Arguments.of(GET, "/branches"),
                 Arguments.of(GET, "/officers"),
                 Arguments.of(POST, "/bookings"),

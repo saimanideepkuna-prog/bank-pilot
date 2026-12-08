@@ -19,6 +19,13 @@ spring:
       max-file-size: 10MB
       max-request-size: 12MB
 
+bankpilot:
+  status-progression:
+    # Demo: a submitted application advances one status every step-delay-seconds
+    # (SUBMITTED -> UNDER_REVIEW -> APPROVED -> DISBURSED). The job polls every poll-interval-ms.
+    step-delay-seconds: 5
+    poll-interval-ms: 1000
+
 springdoc:
   swagger-ui:
     path: /swagger-ui.html

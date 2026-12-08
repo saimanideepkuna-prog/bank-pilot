@@ -68,6 +68,9 @@ public class LoanApplication {
     @Column(nullable = false)
     private Instant createdAt;
 
+    /** Time of the last change; nullable for rows written before it existed (fall back to createdAt). */
+    private Instant updatedAt;
+
     /** Guards against lost updates when two requests change the same application concurrently. */
     @Version
     private Long version;
@@ -158,5 +161,13 @@ public class LoanApplication {
 
     public void setCreatedAt(Instant createdAt) {
         this.createdAt = createdAt;
+    }
+
+    public Instant getUpdatedAt() {
+        return updatedAt;
+    }
+
+    public void setUpdatedAt(Instant updatedAt) {
+        this.updatedAt = updatedAt;
     }
 }
