@@ -55,14 +55,23 @@ class ContractEndpointsEnforcementTest {
                 Arguments.of(POST, "/profiles/" + ID + "/linked-products"));
     }
 
-    /** Contracts 02-04 are still served by the test-only ContractStubController. */
-    static Stream<Arguments> stubbedEndpoints() {
+    /** Contract 02 is served by the real loan controllers; only key enforcement is asserted here. */
+    static Stream<Arguments> realLoanEndpoints() {
         return Stream.of(
                 Arguments.of(GET, "/loan-products"),
                 Arguments.of(POST, "/loan-needs/analyze"),
                 Arguments.of(POST, "/loan-applications"),
                 Arguments.of(POST, "/loan-applications/" + ID + "/submit"),
-                Arguments.of(POST, "/loan-applications/" + ID + "/documents"),
+                Arguments.of(POST, "/loan-applications/" + ID + "/documents"));
+    }
+
+    static Stream<Arguments> realEndpoints() {
+        return Stream.concat(realProfileEndpoints(), realLoanEndpoints());
+    }
+
+    /** Contracts 03-04 are still served by the test-only ContractStubController. */
+    static Stream<Arguments> stubbedEndpoints() {
+        return Stream.of(
                 Arguments.of(GET, "/loan-applications/" + ID + "/status"),
                 Arguments.of(PUT, "/loan-applications/" + ID + "/priority"),
                 Arguments.of(GET, "/profiles/" + ID + "/notifications"),
@@ -113,7 +122,7 @@ class ContractEndpointsEnforcementTest {
     }
 
     static Stream<Arguments> contractEndpoints() {
-        return Stream.concat(realProfileEndpoints(), stubbedEndpoints());
+        return Stream.concat(realEndpoints(), stubbedEndpoints());
     }
 
     @ParameterizedTest(name = "{0} {1} without key -> 401")
@@ -155,21 +164,21 @@ class ContractEndpointsEnforcementTest {
     }
 
     @ParameterizedTest(name = "{0} {1} (real endpoint) with valid customer key -> not 401")
-    @MethodSource("realProfileEndpoints")
-    void realProfileEndpointAcceptsCustomerKey(HttpMethod method, String path) throws Exception {
-        // The body is absent or the profile id is unknown, so 400/404 is expected; only the key check matters.
+    @MethodSource("realEndpoints")
+    void realEndpointAcceptsCustomerKey(HttpMethod method, String path) throws Exception {
+        // The body is absent or the id is unknown, so 400/404/415 is expected; only the key check matters.
         call(method, path, customerKey).andExpect(status().is(not(401)));
     }
 
     @ParameterizedTest(name = "{0} {1} (real endpoint) with valid employee key -> not 401")
-    @MethodSource("realProfileEndpoints")
-    void realProfileEndpointGivesEmployeeSameAccess(HttpMethod method, String path) throws Exception {
+    @MethodSource("realEndpoints")
+    void realEndpointGivesEmployeeSameAccess(HttpMethod method, String path) throws Exception {
         call(method, path, employeeKey).andExpect(status().is(not(401)));
     }
 
     @ParameterizedTest(name = "{0} {1} (real endpoint) with replaced key -> 401")
-    @MethodSource("realProfileEndpoints")
-    void realProfileEndpointRejectsReplacedKey(HttpMethod method, String path) throws Exception {
+    @MethodSource("realEndpoints")
+    void realEndpointRejectsReplacedKey(HttpMethod method, String path) throws Exception {
         String newKey = replaceCustomerKey();
 
         call(method, path, customerKey).andExpect(status().isUnauthorized());
