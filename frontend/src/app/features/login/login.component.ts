@@ -14,7 +14,7 @@ import { SiteHeaderComponent } from '../../shared/layout/site-header.component';
 export function loginErrorMessage(error: unknown): string {
   if (error instanceof HttpErrorResponse) {
     if (error.status === 0) {
-      return 'We could not reach the BankPilot server. Please try again shortly.';
+      return 'We could not reach the Loan360 AI server. Please try again shortly.';
     }
     if (error.status === 401) {
       return 'Invalid username or password.';

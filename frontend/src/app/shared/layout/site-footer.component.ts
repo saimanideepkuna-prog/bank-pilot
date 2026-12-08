@@ -7,7 +7,7 @@ import { Component } from '@angular/core';
   template: `
     <footer class="bp-site-footer py-3 mt-auto">
       <div class="container d-flex flex-column flex-sm-row justify-content-between gap-2">
-        <span>&copy; {{ year }} BankPilot. Demo application, not a real bank.</span>
+        <span>&copy; {{ year }} Loan360 AI </span>
         <span>Your session ends when you close this tab.</span>
       </div>
     </footer>

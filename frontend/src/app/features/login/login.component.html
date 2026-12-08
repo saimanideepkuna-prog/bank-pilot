@@ -5,7 +5,7 @@
     <div class="row justify-content-center">
       <div class="col-12 col-sm-10 col-md-7 col-lg-5">
         <section class="card bp-card p-4 p-md-5" aria-labelledby="login-title">
-          <h1 id="login-title" class="h3 fw-bold mb-1">Sign in to BankPilot</h1>
+          <h1 id="login-title" class="h3 fw-bold mb-1">Sign in to Loan360 AI</h1>
           <p class="text-secondary mb-4">Access your loans, applications and bank officer bookings.</p>
 
           @if (step() === 'credentials') {
@@ -57,7 +57,7 @@
           </form>
 
           <p class="text-center text-secondary mt-4 mb-0">
-            New to BankPilot? <a routerLink="/signup" class="fw-semibold">Create an account</a>
+            New to Loan360 AI? <a routerLink="/signup" class="fw-semibold">Create an account</a>
           </p>
           } @else {
           <app-mfa-verification (verified)="onMfaVerified()" />

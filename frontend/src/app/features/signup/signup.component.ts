@@ -39,7 +39,7 @@ function employeeIdRequiredForEmployee(control: AbstractControl): ValidationErro
 export function signUpErrorMessage(error: unknown): string {
   if (error instanceof HttpErrorResponse) {
     if (error.status === 0) {
-      return 'We could not reach the BankPilot server. Please try again shortly.';
+      return 'We could not reach the Loan360 AI server. Please try again shortly.';
     }
     if (error.status === 409) {
       return 'That username is already taken. Please choose another.';

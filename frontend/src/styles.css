@@ -1,4 +1,4 @@
-/* BankPilot shared theme. Bootstrap 5 is loaded first (see angular.json), so these rules override its defaults. */
+/* Loan360 AI shared theme. Bootstrap 5 is loaded first (see angular.json), so these rules override its defaults. */
 
 :root {
   --bp-primary: #0b3d91;
@@ -15,6 +15,19 @@ body {
   color: var(--bp-text);
   font-family: 'Segoe UI', system-ui, -apple-system, Roboto, Arial, sans-serif;
   min-height: 100vh;
+  display: flex;
+  flex-direction: column;
+}
+
+/* Let each routed page fill the viewport height so its footer sits at the bottom. */
+app-root {
+  flex: 1 0 auto;
+  display: flex;
+  flex-direction: column;
+}
+
+app-root > :not(router-outlet) {
+  flex: 1 0 auto;
   display: flex;
   flex-direction: column;
 }
@@ -99,6 +112,15 @@ h3 {
 .bp-brand:hover {
   color: #fff;
   text-decoration: none;
+}
+
+.bp-brand-logo {
+  display: block;
+  height: 40px;
+  width: auto;
+  background: #fff;
+  border-radius: 8px;
+  padding: 4px 10px;
 }
 
 .bp-brand-tagline {
