@@ -1,258 +1,162 @@
-# Implementation Plan: KAN-6 Backend: Loan Application API (docs/api/02-loan-application-api.yaml)
+# Implementation Plan: KAN-7 Backend: Notifications and Status API (docs/api/03-notification-status-api.yaml)
 
-Branch: `feature/KAN-6-loan-app-api` (from `feature/backend-impl`). Module: `backend/bankpilot-app` (base package `com.bankpilot`, new package `com.bankpilot.loan`). Build and test from `backend/` with `mvn -B verify` (JaCoCo line and branch >= 80%, `com/bankpilot/config/**` excluded).
+Branch: `feature/KAN-7-notifications-status-api` (from `feature/backend-impl`, which is at 89d026a and contains KAN-4, KAN-5, KAN-6). Module: `backend/bankpilot-app` (base package `com.bankpilot`, new package `com.bankpilot.notification`). Build and test from `backend/` with `mvn -B verify`.
 
-Sources: requirements brief KAN-6 (FR-1 to FR-7, NFRs), [docs/api/02-loan-application-api.yaml](../docs/api/02-loan-application-api.yaml) (authoritative), [docs/flow.md](../docs/flow.md), Confluence "BankPilot - Requirements, Agreed Flow and API Contracts" (space kata, https://mndeep14.atlassian.net/wiki/spaces/kata/pages/131081), `.claude/rules/spring-boot-conventions.md`, `.claude/rules/testing-standards.md`, `.claude/rules/delivery-workflow.md`.
+Sources: requirements brief KAN-7 (acceptance criteria plus analyst defaults), `docs/api/03-notification-status-api.yaml` (source of truth), `docs/api/02-loan-application-api.yaml`, `.claude/rules/*`.
 
-Scope boundary: GET .../status and PUT .../priority are KAN-7 (contract 03) and are out of scope. No MFA, staff review UI or scheduler.
+Priority of this plan: a WORKING SOLUTION EXECUTABLE VIA THE APIs, fast. Core implementation tasks come first, then a small set of tests (one `@SpringBootTest` journey plus a few focused unit and controller tests). No boundary matrices, no OpenAPI conformance test. The build must compile and every existing test must still pass.
 
-## Repository State (verified)
+## Repository State (verified by reading the code)
 
-- Scaffolding exists (`backend/pom.xml` Spring Boot 3.5.16 / Spring 6.2, springdoc 2.8.17, JaCoCo gate). No scaffolding task needed. `spring-boot-starter-web` already brings multipart support.
-- `com.bankpilot.loan` does not exist yet.
-- KAN-5 is delivered in `profile/`: `ProfileController`, `ProfileService` (interface) with `getProfile(UUID)` returning `ProfileResponse`, `linkDisbursedLoan(UUID profileId, UUID applicationId, String loanAccountNumber)`, `listLinkedProducts`, and `ProfileNotFoundException` (message "Profile not found"). `ProfileServiceImpl` is class-level `@Transactional`, so a call from a loan `@Transactional` method joins the same transaction. No profile change is needed in KAN-6.
-- `ApiKeyAuthFilter` is deny-by-default (public only: POST `/auth/signup`, `/auth/login`, swagger and api-docs). All five loan endpoints are protected with no new auth code.
-- `GlobalExceptionHandler` (extends `ResponseEntityExceptionHandler`) already has: `AuthException`, `ProfileNotFoundException` -> 404 `NOT_FOUND`, validation -> 400 (first sorted message), unreadable body -> 400 "Malformed request body", type mismatch -> 400 "<param> is invalid" (covers non-UUID path variable and invalid `?category=`), and a generic 500. `handleExceptionInternal` converts every other Spring exception into `{code: <HTTP status name>, message: <reason phrase>}`. Consequences for KAN-6:
-  - Loan exceptions (application/product not found, DOCUMENTS_MISSING, not-DRAFT) need new handlers in this same class.
-  - `MissingServletRequestPartException` (missing `file` / `documentType`) already returns 400 `BAD_REQUEST` with the generic message "Bad Request". A clearer message is optional.
-  - `MaxUploadSizeExceededException` is an `ErrorResponse` in Spring 6.2 (413). Verify by test whether the inherited handler returns `{code: PAYLOAD_TOO_LARGE, message}`; add an explicit override only if it does not. The brief accepts 400 or 413, never 500.
-- `OpenApiConfig` defines `API_KEY_SCHEME = "ApiKeyAuth"` and a global security requirement. Controllers use `security = @SecurityRequirement(name = OpenApiConfig.API_KEY_SCHEME)` as `ProfileController` does. `application.yml` has no multipart settings yet (Spring default is 1MB file and 10MB request).
-- `src/test/java/com/bankpilot/auth/security/ContractStubController` still stubs the five contract 02 paths. They duplicate the real loan endpoints and would cause ambiguous-mapping failures in every `@SpringBootTest`. `ContractEndpointsEnforcementTest` already has `realProfileEndpoints()` and `stubbedEndpoints()` (the KAN-5 pattern to copy).
-- Test patterns to mirror: `ProfileControllerTest` (`@WebMvcTest` plus `@MockBean AuthService`, because the filter bean needs it), `ProfileServiceImplTest` (Mockito), `LinkedProductRepositoryTest` / `ProfileRepositoryTest` (`@DataJpaTest`), `ProfileApiIntegrationTest` (`@SpringBootTest` RANDOM_PORT, `TestRestTemplate`, key from `POST /auth/signup`), `GlobalExceptionHandlerTest` (`ThrowingController`), `OpenApiDocumentationTest` (`/v3/api-docs` assertions), `ProfileDtoTest` (validator).
-- Convention tension: the rules say no compile-time dependency on another capability's classes. The brief explicitly allows `com.bankpilot.loan` to use only `ProfileService` and `ProfileNotFoundException` from `profile`. Use nothing else from `profile` (no entities, repositories or DTOs except what `ProfileService` signatures force).
+- Scaffolding exists (`backend/pom.xml`, `backend/bankpilot-app/pom.xml`). No scaffolding task. JaCoCo gate (line and branch >= 80%, `com/bankpilot/config/**` excluded) is bound to `verify`.
+- `ApiKeyAuthFilter` is deny-by-default. All four new paths are protected with no auth change.
+- Profile (KAN-5): `ProfileService.getProfile(UUID)` throws `ProfileNotFoundException` ("Profile not found"); `linkDisbursedLoan(profileId, applicationId, loanAccountNumber)` exists. `GlobalExceptionHandler` already maps `ProfileNotFoundException` to 404 NOT_FOUND and `TypeMismatchException` to 400 "<param> is invalid" (non-UUID id, bad `type`/`unreadOnly` value); an unreadable body gives 400 "Malformed request body" (covers an invalid priority enum value). `@Valid` failures give 400 with the first sorted message.
+- Loan (KAN-6) code that changes the design (see "Findings That Change The Design" below): `LoanApplication` entity, `ApplicationStatus`, `ValidationStatus`, `ApplicationPriority` (enum in `loan.entity`), `LoanDocument`, `DocumentValidator` + `MockDocumentValidator`, `ApplicationNotFoundException` (404 NOT_FOUND "Application not found", already mapped through `LoanException`), and `LoanApplicationService.advanceStatus(UUID)` / `reject(UUID)` (service-level, no HTTP).
+- Tests: `ContractStubController` (test-only) still stubs the four contract 03 paths, plus 04 paths. `ContractEndpointsEnforcementTest` has `realProfileEndpoints()`, `realLoanEndpoints()`, `realEndpoints()` and `stubbedEndpoints()`. There is no `src/test/resources` folder today.
+
+## Findings That Change The Design
+
+1. `LoanApplication` already has `ApplicationPriority priority` (NORMAL default; its Javadoc says KAN-7 changes it). Use that column as the single source of the priority value. The new notification entity stores only the extras (reason, deadline, updatedAt). Name it `PriorityDetail`, not `ApplicationPriority` (the loan enum already has that simple name).
+2. `ApplicationNotFoundException` already exists in `com.bankpilot.loan.exception` and is mapped to 404 NOT_FOUND "Application not found" by `handleLoanException`. Reuse it; do NOT create a second class and do not add a handler for it.
+3. A document validator already exists: `loan.service.DocumentValidator` (`validate(type, fileName, sizeBytes)` returning `DocumentValidationResult(status, issues)`) and `MockDocumentValidator` (SALARY_SLIP whose file name contains "mismatch" gives NEEDS_REVIEW, everything else VALID). Reuse it; do not create a new validator in the notification package.
+4. KAN-6 upload always stores `validationStatus = PENDING` and deliberately ignores the validator result. Existing tests assert this (`LoanDocumentServiceImplTest`, `LoanApplicationApiIntegrationTest`, `LoanUploadSizeLimitIntegrationTest`, `LoanApplicationControllerTest`). So validation is computed on read in the status service, by calling `DocumentValidator.validate` for each stored `LoanDocument`. The persisted value and the upload response stay PENDING. No loan persistence change for validation.
+5. `MockDocumentValidatorTest` (existing) expects the "mismatch" file-name rule. Keep that rule (DECISION, deviates from the analyst default "SALARY_SLIP always NEEDS_REVIEW"; the demo gets both VALID and NEEDS_REVIEW salary slips by choosing the file name). Only change the issue text to the contract wording "Income on payslip (85000) does not match bank statement credits (62000)." (the existing test only asserts `contains("does not match")` and size 1) and add `sizeBytes == 0 -> INVALID`. NOTE: the upload API rejects empty files with 400 before validation, so INVALID is not reachable through HTTP; it is a unit-tested branch only, and "Re-upload <TYPE>" for INVALID is likewise unit-tested only.
+6. `LoanApplication` has no `updatedAt`. The status API needs one and the progression job needs the time of the last transition. Add a nullable `Instant updatedAt` to `LoanApplication` (nullable because `LoanDisbursalIntegrationTest` and other tests save applications without it; fall back to `createdAt` when null). Set it in `submit`, `advanceStatus`, `reject`.
+7. Disbursal is already fully implemented: `advanceStatus` generates `LN-<year>-<6 digits>` (via `LoanAccountNumberGenerator`), saves, and calls `ProfileService.linkDisbursedLoan` in the same transaction (rolled back together on failure). The scheduler only has to call `advanceStatus`; do not re-implement number generation or linking.
+8. `submit` throws `DocumentsMissingException` (409) while documents are missing, which rolls the transaction back. So a DOCUMENT_REQUEST created at submit time would never persist. Create DOCUMENT_REQUEST on upload only (decision). Submit only produces the SUBMITTED STATUS_UPDATE.
+9. Upload currently checks `applicationRepository.existsById`; the hook needs only the application id, so that stays as is.
+10. Existing `@SpringBootTest` contexts will run the new `@Scheduled` job. With the default 5 s delay it could advance applications that existing integration tests expect to stay put (for example `LoanApplicationApiIntegrationTest` submits and then calls `advanceStatus` itself). Mitigation is part of T7: add `src/test/resources/application.properties` (loaded alongside `application.yml`, which a test `application.yml` would shadow) with a very large `step-delay-seconds` and `poll-interval-ms`.
+11. `LoanApplicationServiceImplTest` and `LoanDocumentServiceImplTest` use `@InjectMocks` with constructor injection. Adding an `ApplicationEventPublisher` constructor argument makes it null in those tests (NPE on publish). Both tests need one added `@Mock ApplicationEventPublisher` (no assertion changes).
+12. Springdoc: the DTO named `ApplicationStatus` in the contract would collide with the enum `com.bankpilot.loan.entity.ApplicationStatus` if enums are emitted as components. Name the record `ApplicationStatusResponse` and use `@Schema(name = "ApplicationStatusResponse")`; JSON field names still match the contract. Use `@Schema(name = "Notification")`, `"PriorityResult"`, `"SetPriorityRequest"`, `"DocumentValidation"` for the others.
+13. Convention tension (accepted): the rules say no compile-time dependency between capabilities. The notification package depends on `loan` (repositories, entities, `LoanApplicationService`, `DocumentValidator`, events) and `profile` (`ProfileService`). Direction is one way: notification -> loan -> profile. The loan package depends on nothing in notification; it only publishes Spring events that are defined in the loan package. No circular bean or package dependency.
 
 ## Design Decisions Applied
 
-- Layout: `com.bankpilot.loan.{controller, service, repository, entity, dto, exception}`. Controllers: `LoanProductController`, `LoanNeedController`, `LoanApplicationController` (create, submit, upload). Services (interface + `Impl`): `LoanProductService`, `LoanNeedAnalysisService`, `LoanApplicationService`, `LoanDocumentService`. `DocumentValidator` is an interface with a mock implementation `MockDocumentValidator`.
-- Enums in `loan.entity`: `LoanCategory`, `DocumentType`, `ApplicationStatus {DRAFT, SUBMITTED, UNDER_REVIEW, APPROVED, REJECTED, DISBURSED}`, `ValidationStatus {PENDING, VALID, INVALID, NEEDS_REVIEW}`, `ApplicationPriority {NORMAL, URGENT}` (stored only, default NORMAL, for KAN-7). `EligibilityLevel` lives in `loan.dto`.
-- Entities (never returned from controllers or services):
-  - `LoanProduct`: `String productId` as `@Id`; fields as in the YAML; `requiredDocuments` as `@ElementCollection` of `DocumentType` (EAGER, enum STRING).
-  - `LoanApplication`: `UUID applicationId` (`GenerationType.UUID`), `UUID profileId` (plain column, no FK or entity link to profile), `String productId`, `BigDecimal requestedAmount`, `int tenureMonths`, `purpose`, `ApplicationStatus status`, `ApplicationPriority priority`, unique nullable `loanAccountNumber`, `requiredDocuments` snapshot (`@ElementCollection`, EAGER), `Instant createdAt` (truncated to micros as `ProfileServiceImpl` does).
-  - `LoanDocument`: `UUID documentId` (`GenerationType.UUID`), `UUID applicationId`, `DocumentType documentType`, sanitized `fileName`, `contentType`, `long sizeBytes`, `ValidationStatus validationStatus`, `issues` (`@ElementCollection` list of strings), `Instant uploadedAt`. File bytes are not stored (mock demo; avoids memory and PII risk). Content is never logged.
-- Money as `BigDecimal` (scale handled in DTO mapping). `requestedAmount` / `monthlyIncome` use `@Positive` on DTOs where required or present.
-- Disbursal (FR-6): `LoanApplicationService.advanceStatus(UUID applicationId)` moves one step along SUBMITTED -> UNDER_REVIEW -> APPROVED -> DISBURSED; plus `rejectApplication(UUID)` from UNDER_REVIEW to REJECTED (the enum has REJECTED; no endpoint). Invalid transitions throw `InvalidStatusTransitionException` (409 `INVALID_STATUS_TRANSITION`). On DISBURSED: generate `LN-<year>-<6 digits>` through an injectable `LoanAccountNumberGenerator` (collision check against the unique column, bounded retry), save, then call `ProfileService.linkDisbursedLoan(...)` in the same `@Transactional` method. If linking throws (for example `ProfileNotFoundException`), the status and number are rolled back. Returns `LoanApplicationResponse`. No HTTP endpoint.
-- Mock AI (assumed rules, deterministic, documented in the service Javadoc):
-  - Keyword mapping on lower-cased description, first match wins in this order: vehicle/car/bike -> VEHICLE; education/study/tuition/college -> EDUCATION; business/shop/startup -> BUSINESS; house/home purchase/buy a home/flat/apartment -> HOME; renovation/repair/wedding/medical/travel and anything else -> PERSONAL. "home renovation" must map to PERSONAL (renovation is checked before the generic home rule, so the HOME rule must match only purchase phrases).
-  - Product choice: the first seeded product of the suggested category (PL-001 for PERSONAL).
-  - Eligibility: `monthlyIncome` null or `requestedAmount` null -> MAYBE_ELIGIBLE; income below `minMonthlyIncome` -> NOT_ELIGIBLE; amount outside `[minAmount, maxAmount]` -> NOT_ELIGIBLE if above max, MAYBE if below min; income >= min but below 1.5 x min (borderline) -> MAYBE; otherwise LIKELY_ELIGIBLE.
-  - Offer: amount = requested amount clamped to product range (product minAmount when requested is null); rate = `interestRateFrom` for LIKELY, midpoint for MAYBE, `interestRateTo` for NOT; tenure 36; EMI by reducing balance `P*r*(1+r)^n/((1+r)^n-1)`, `r = rate/1200`, rounded to 2 decimals (HALF_UP).
-  - Reasons always non-empty: category mapping reason, income-vs-minimum reason ("Monthly income of 85000 exceeds product minimum of 25000." or the below/missing variant), amount-range reason.
-  - Analyze never calls `ProfileService` (contract has only 400/401): any valid UUID returns 200.
-- Seed data: a `LoanProductSeeder` (`ApplicationRunner`, idempotent: skips when products exist) lives in `loan.service`, not `config`, so JaCoCo counts it and tests cover it. Seeds PL-001 (exact YAML example values), HL-001 (HOME, collateral true), BL-001 (BUSINESS), VL-001 (VEHICLE), EL-001 (EDUCATION). Under `@DataJpaTest` no runner executes, so repository tests insert their own rows.
-- Validation (Jakarta, declarative): `AnalyzeNeedRequest`: `@NotNull profileId` ("profileId is mandatory"), `@NotBlank` + `@Size(max=2000)` `description`, `@Positive` optional `monthlyIncome` / `requestedAmount`. `CreateLoanApplicationRequest`: `@NotNull profileId`, `@NotBlank productId`, `@NotNull @Positive requestedAmount`, `@NotNull @Positive tenureMonths`, `@Size(max=255) purpose`. Business range check (amount within product min/max) is in the service and raises a 400 `InvalidLoanRequestException` ("requestedAmount must be between <min> and <max>"). Order: body validation (400) first, then profile lookup (404), then product lookup (404), then amount range (400). Note the profile 404 precedes the product 404 when both are unknown; assumed.
-- Upload: controller takes `@PathVariable UUID applicationId`, `@RequestParam DocumentType documentType`, `@RequestParam MultipartFile file`. Empty file -> 400 `BAD_REQUEST` "file is mandatory". Invalid enum -> existing type-mismatch 400. File name sanitized (strip path segments, control characters; fallback `document` when blank; max 255 chars). Duplicates of one type are allowed and upload is allowed in any application state. Upload always yields `PENDING`; `DocumentValidator` is invoked as an extension point whose result is not applied to the upload response (KAN-7 will run validation later and set `VALID/INVALID/NEEDS_REVIEW` plus issues).
-- Submit: application not found -> 404; status not DRAFT -> 409 `APPLICATION_NOT_DRAFT` ("Application is not in DRAFT"); else required types with no document of that type (any validation status) -> 409 `DOCUMENTS_MISSING` ("Missing documents - ADDRESS_PROOF, SALARY_SLIP", enum order); else status SUBMITTED. Check order: not found, then not DRAFT, then missing documents (assumed).
-- Multipart config in `application.yml`: `spring.servlet.multipart.max-file-size: 10MB`, `max-request-size: 12MB`.
-- Logging: never log file content, profile PII or analysis free text.
+- Layout: `com.bankpilot.notification.{controller, service, repository, entity, dto, exception}`, plus `com.bankpilot.loan.event` for the two event records.
+- Integration style: Spring application events, synchronous `@EventListener` (runs in the publisher's transaction, so a rolled-back disbursal also rolls back its notification). Events: `ApplicationStatusChangedEvent(UUID applicationId, UUID profileId, ApplicationStatus newStatus)` and `DocumentUploadedEvent(UUID applicationId)`.
+- Entities: `Notification` (UUID id via `GenerationType.UUID`, `profileId`, `NotificationType type`, `title`, `message`, nullable `applicationId`, `read` stored in column `is_read`, `Instant createdAt` truncated to micros, `long seq`, internal nullable `referenceKey` for de-dup, never exposed). `seq` comes from a small `NotificationSequence` component (AtomicLong seeded from max(seq) on first use; single instance demo). `PriorityDetail` (id = applicationId, `reason`, `deadline` LocalDate, `updatedAt`).
+- Ordering: repository returns the profile's notifications, service sorts/filters in Java (`unreadOnly`, `type` combine); order is `createdAt` desc then `seq` desc.
+- Priority update rules: validate body (`@Valid`, `priority` mandatory) -> deadline before today gives 400 "deadline must be a future date" (today accepted) -> load application (404). URGENT: set `LoanApplication.priority`, upsert `PriorityDetail`, bump `LoanApplication.updatedAt`, create one URGENT_ALERT only when the previous priority was not URGENT (repeat URGENT is idempotent, only reason/deadline update), return a fixed non-empty suggestion list ("Pre-approved top-up of 100000 on your existing loan", "Overdraft facility up to 50000"). NORMAL: set priority NORMAL, delete `PriorityDetail`, no alert, empty suggestions, deadline null.
+- Status read: `status`, `priority` from the application; `documents` from `LoanDocumentRepository.findByApplicationIdOrderByUploadedAtAsc` with validation computed through `DocumentValidator`; `pendingItems` = "Upload <TYPE>" for each required document type with no uploaded document (in required order) then "Re-upload <TYPE>" for INVALID documents; `nextStep` per the brief text table; `updatedAt` = max(application `updatedAt` or `createdAt`, latest document `uploadedAt`).
+- Progression job: `StatusProgressionJob` in `notification.service`, `@Scheduled(fixedDelayString and initialDelayString = ${bankpilot.status-progression.poll-interval-ms:1000})`; public `advanceDueApplications()` loads applications in SUBMITTED, UNDER_REVIEW, APPROVED (new repository method `findByStatusIn`), picks those whose `updatedAt` (or `createdAt`) plus `bankpilot.status-progression.step-delay-seconds` (default 5) is not after now, and calls `LoanApplicationService.advanceStatus(id)` for each, one step per call, each in its own transaction, catching and logging per-application failures (id only, no PII). Idempotent: DISBURSED and REJECTED are never selected; the `@Version` column guards concurrent runs. `@EnableScheduling` goes on a new `config/SchedulingConfig`.
+- Errors: new `NotificationException` base (status, code, message; same shape as `LoanException`) with `NotificationNotFoundException` ("Notification not found", 404 NOT_FOUND) and `InvalidPriorityRequestException` (400 BAD_REQUEST). One new handler in the existing `GlobalExceptionHandler`.
+- Controllers follow the `ProfileController` / `LoanApplicationController` style: `@Tag`, `@Operation(operationId from the contract)`, `@ApiResponse` 200/400/401/404, `security = @SecurityRequirement(name = OpenApiConfig.API_KEY_SCHEME)`. Controller classes: `ApplicationStatusController` (`/loan-applications/{applicationId}/status` and `/priority`, class mapping `/loan-applications`, distinct from `LoanApplicationController` paths) and `NotificationController` (`/profiles/{profileId}/notifications`, `/notifications/{notificationId}/read`, mapped at method level). No PII in logs.
 
 ## 1. Task Table
 
-Ordered by dependency (earliest-doable first). Every task includes its own tests. All tasks are `Done` (verified by `mvn -B verify`). Tasks are intentionally small so each can land in one commit.
+| ID | Title | Priority | Depends On | Status |
+|----|-------|----------|------------|--------|
+| T1 | Loan-side hooks: events, `updatedAt`, `findByStatusIn`, publish from submit/advance/reject/upload | P0 | none | Ready |
+| T2 | Notification persistence and error foundation: entity, sequence, repository, exceptions, handler | P0 | none | Ready |
+| T3 | Notification service and API: list (filters, newest first) and mark read, with controller | P0 | T2 | Blocked (waiting on T2) |
+| T4 | Event listener creating STATUS_UPDATE and de-duplicated DOCUMENT_REQUEST notifications | P0 | T1, T2 | Blocked (waiting on T1, T2) |
+| T5 | Application status API: status service, validator tweak, DTOs, GET status endpoint | P0 | T1 | Blocked (waiting on T1) |
+| T6 | Priority API: `PriorityDetail`, priority service, PUT priority endpoint, URGENT_ALERT | P0 | T2, T5 | Blocked (waiting on T2, T5) |
+| T7 | Auto status progression job, scheduling config, property, test properties | P0 | T1, T4 | Blocked (waiting on T1, T4) |
+| T8 | One end-to-end `@SpringBootTest` journey | P1 | T3, T4, T5, T6, T7 | Blocked (waiting on T3, T4, T5, T6, T7) |
+| T9 | Focused unit and controller tests | P2 | T3, T4, T5, T6, T7 | Blocked (waiting on T3, T4, T5, T6, T7) |
+| T10 | Final `mvn -B verify` and coverage gap fix | P1 | T8, T9 | Blocked (waiting on T8, T9) |
 
-| ID | Title | Priority | Depends On | Status | Readiness |
-|----|-------|----------|------------|--------|-----------|
-| KAN6-T1 | Loan exceptions and `GlobalExceptionHandler` additions (404, 409, 400, multipart size) | High | none | Done | Complete |
-| KAN6-T2 | Retire the 5 loan stub mappings and rework enforcement test | High | none | Done | Complete |
-| KAN6-T3 | Loan enums, `LoanProduct` entity, repository, idempotent seeder | High | none | Done | Complete |
-| KAN6-T4 | `LoanApplication` and `LoanDocument` entities and repositories | High | T3 | Done | Complete |
-| KAN6-T5 | Product listing: DTO, `LoanProductService`, `LoanProductController` (FR-1, AC1) | High | T2, T3 | Done | Complete |
-| KAN6-T6 | Need analysis: DTOs, mock engine, `LoanNeedController` (FR-2, AC2) | High | T2, T3 | Done | Complete |
-| KAN6-T7 | Create application: DTOs, service, `LoanApplicationController.create` (FR-3, AC3, AC4) | High | T1, T2, T3, T4 | Done | Complete |
-| KAN6-T8 | Document upload: validator extension point, service, multipart config, endpoint (FR-4, AC5) | High | T1, T2, T4, T7 | Done | Complete |
-| KAN6-T9 | Submit application: service and endpoint (FR-5, AC6, AC7) | High | T1, T2, T4, T7, T8 | Done | Complete |
-| KAN6-T10 | Disbursal transition and loan account number, linked to profile (FR-6, AC8) | High | T1, T4, T7, T9 | Done | Complete |
-| KAN6-T11 | OpenAPI contract-conformance tests for the 5 operations | Medium | T5, T6, T7, T8, T9 | Done | Complete |
-| KAN6-T12 | `@SpringBootTest` integration test: full loan journey incl. disbursal and 401s (AC1 to AC9) | High | T5 to T10 | Done | Complete |
-| KAN6-T13 | Quality gate: `mvn -B verify`, coverage >= 80%, AC evidence | High | T11, T12 | Done | Complete |
+Suggested order: T1 and T2 in parallel, then T3, T4, T5 (parallel), then T6, T7, then T8, T9, T10.
 
-Recommended execution order: T1, T2, T3 (parallel) -> T4, T5, T6 (T5 and T6 only need T2, T3) -> T7 -> T8 -> T9 -> T10 -> T11 and T12 (parallel) -> T13. T7, T8 and T9 share `LoanApplicationController` and `LoanApplicationService`, so they are sequenced to avoid merge conflicts.
+### T1 - Loan-side hooks (P0, Ready)
+- Create: `loan/event/ApplicationStatusChangedEvent.java`, `loan/event/DocumentUploadedEvent.java` (records).
+- Modify: `loan/entity/LoanApplication.java` (nullable `Instant updatedAt` + getter/setter); `loan/repository/LoanApplicationRepository.java` (`List<LoanApplication> findByStatusIn(Collection<ApplicationStatus>)`); `loan/service/LoanApplicationServiceImpl.java` (inject `ApplicationEventPublisher`; in `submit`, `advanceStatus`, `reject` set `updatedAt` and publish `ApplicationStatusChangedEvent` after save; on DISBURSED publish after the profile link call, so a link failure rolls back everything); set `updatedAt` also in `createApplication`; `loan/service/LoanDocumentServiceImpl.java` (inject publisher, publish `DocumentUploadedEvent` after save).
+- Modify existing tests (mock wiring only): `LoanApplicationServiceImplTest` and `LoanDocumentServiceImplTest` add `@Mock ApplicationEventPublisher`.
+- AC: groundwork for status updates, document requests, and status API `updatedAt`.
+- Tests: existing loan suite must pass unchanged apart from the added `@Mock`.
+- Blocked: no.
 
-### 1.1 Task Details
+### T2 - Notification persistence and error foundation (P0, Ready)
+- Create: `notification/entity/Notification.java`, `notification/entity/NotificationType.java` (EMI_REMINDER, KYC_RENEWAL, DOCUMENT_REQUEST, STATUS_UPDATE, URGENT_ALERT), `notification/service/NotificationSequence.java`, `notification/repository/NotificationRepository.java` (`findByProfileId`, `existsByApplicationIdAndTypeAndReferenceKeyAndReadFalse`, `findMaxSeq`), `notification/exception/NotificationException.java`, `NotificationNotFoundException.java`, `InvalidPriorityRequestException.java`.
+- Modify: `exception/GlobalExceptionHandler.java` (add `@ExceptionHandler(NotificationException.class)` returning `ApiError(code, message)` with the exception status).
+- AC: 404 "Notification not found"; 400 "deadline must be a future date"; groundwork for notification types and newest-first ordering.
+- Tests: none separate (covered by T8/T9).
+- Blocked: no.
 
-Paths below are relative to `backend/bankpilot-app/src/main/java/com/bankpilot` (main) and `backend/bankpilot-app/src/test/java/com/bankpilot` (test). AC ids are those in the KAN-6 brief (AC1 to AC9).
+### T3 - Notification service and API (P0, waits on T2)
+- Create: `notification/dto/NotificationResponse.java` (`@Schema(name = "Notification")`; fields per contract, `read` serialized as `read`), `notification/service/NotificationService.java` + `NotificationServiceImpl.java` (`list(profileId, unreadOnly, type)` checks `ProfileService.getProfile` then filters and sorts; `markRead(notificationId)` idempotent; internal `create(profileId, type, title, message, applicationId, referenceKey)` used by T4 and T6), `notification/controller/NotificationController.java` (`GET /profiles/{profileId}/notifications?unreadOnly=false&type=`, `PUT /notifications/{notificationId}/read`).
+- Modify (test infra, same task to keep the build green): remove the `listNotifications` and `markRead` mappings from `src/test/.../auth/security/ContractStubController.java` (and unused imports); in `ContractEndpointsEnforcementTest` add `realNotificationEndpoints()` for those two paths to `realEndpoints()` and drop them from `stubbedEndpoints()`.
+- AC: endpoints 3 and 4 (filters combine, newest first, 404 for unknown profile and notification, 400 for non-UUID id or invalid `type`/`unreadOnly`).
+- Tests: in T9.
+- Blocked: until T2 is done.
 
----
+### T4 - Event listener (P0, waits on T1, T2; needs `NotificationService.create` from T3 or call the repository directly)
+- Create: `notification/service/NotificationEventListener.java` with `@EventListener` for `ApplicationStatusChangedEvent` (STATUS_UPDATE for the event's profile, title "Application status updated", message "Your application status is now <STATUS>.", applicationId set) and `DocumentUploadedEvent` (load application; for each required document type with no uploaded document, create DOCUMENT_REQUEST "Please upload your <type> to continue your loan application." unless an unread one with `referenceKey = "DOC:<TYPE>"` already exists for that application).
+- Prefer the repository plus `NotificationSequence` directly (small private factory method) so T4 does not wait on T3 code; if done after T3, call `NotificationService.create`.
+- AC: STATUS_UPDATE on every status change incl. SUBMITTED; DOCUMENT_REQUEST de-duplicated while unread; EMI_REMINDER and KYC_RENEWAL are enum/filter only.
+- Tests: in T8/T9.
+- Blocked: until T1 and T2.
 
-**KAN6-T1: Loan exceptions and handler additions** (FR-3, FR-4, FR-5 errors; NFR single handler, no stack traces)
-- Create in `loan/exception`:
-  - `ApplicationNotFoundException` ("Application not found"), `LoanProductNotFoundException` ("Product not found"): both map to 404 `NOT_FOUND`.
-  - `DocumentsMissingException(List<DocumentType> missing)` -> 409 `DOCUMENTS_MISSING`, message "Missing documents - ADDRESS_PROOF, SALARY_SLIP".
-  - `ApplicationNotDraftException` -> 409 `APPLICATION_NOT_DRAFT`.
-  - `InvalidStatusTransitionException` -> 409 `INVALID_STATUS_TRANSITION`.
-  - `InvalidLoanRequestException(String message)` -> 400 `BAD_REQUEST`.
-  - Use a small common base `LoanException` (status, code, message), mirroring `AuthException`, so the handler needs one method. `DocumentType` and `ApplicationStatus` enums are created in T3; to avoid a dependency, `DocumentsMissingException` takes a pre-formatted `List<String>` of type names.
-- Modify `exception/GlobalExceptionHandler.java`: one `@ExceptionHandler(LoanException.class)` (do not add another advice). Add handling for multipart: confirm `MaxUploadSizeExceededException` returns the `{code,message}` shape (413) and `MissingServletRequestPartException` returns 400 `BAD_REQUEST`; override `handleMissingServletRequestPart` to return a message like "<part> is mandatory" (for example "file is mandatory"), and override `handleMaxUploadSizeExceeded` only if the inherited behaviour is not the `ApiError` shape.
-- Tests: extend `exception/GlobalExceptionHandlerTest` (add endpoints to `ThrowingController`):
-  - each loan exception maps to the right status, code and message (404 x2, 409 x3, 400);
-  - missing multipart part gives 400 `BAD_REQUEST` with a field message; oversize upload throws `MaxUploadSizeExceededException` and returns 413 (or 400) with `{code,message}` and no class names;
-  - the 500 body stays generic.
-- AC mapping: AC4, AC5, AC7 error shapes; NFR error body.
+### T5 - Application status API (P0, waits on T1)
+- Create: `notification/dto/ApplicationStatusResponse.java` (`@Schema(name = "ApplicationStatusResponse")`; fields applicationId, status, priority, documents, pendingItems, nextStep, updatedAt), `notification/dto/DocumentValidationResponse.java` (`@Schema(name = "DocumentValidation")`), `notification/service/ApplicationStatusService.java` + `ApplicationStatusServiceImpl.java` (read-only; uses `LoanApplicationRepository`, `LoanDocumentRepository`, `DocumentValidator`; throws the existing `ApplicationNotFoundException`), `notification/controller/ApplicationStatusController.java` (`@RequestMapping("/loan-applications")`, `GET /{applicationId}/status`).
+- Modify: `loan/service/MockDocumentValidator.java` (contract issue text; `sizeBytes == 0` gives INVALID; keep the "mismatch" file-name rule); `MockDocumentValidatorTest` (add one INVALID test; existing assertions still hold). Test infra: remove the `getStatus` stub mapping and move the status path into the real endpoints list of `ContractEndpointsEnforcementTest`.
+- AC: endpoint 1, document validation results, pendingItems and nextStep table, 404 "Application not found".
+- Tests: in T8/T9.
+- Blocked: until T1 (`updatedAt`).
 
----
+### T6 - Priority API (P0, waits on T2, T5)
+- Create: `notification/entity/PriorityDetail.java`, `notification/repository/PriorityDetailRepository.java`, `notification/dto/SetPriorityRequest.java` (`@NotNull(message = "priority is mandatory") ApplicationPriority priority`, `reason`, `LocalDate deadline`; `@Schema(name = "SetPriorityRequest")`), `notification/dto/PriorityResultResponse.java` (`@Schema(name = "PriorityResult")`), `notification/service/ApplicationPriorityService.java` + `ApplicationPriorityServiceImpl.java` (rules in "Design Decisions Applied"; check deadline before lookup; URGENT_ALERT through `NotificationService.create` only on NORMAL to URGENT transition).
+- Modify: `ApplicationStatusController.java` (add `PUT /{applicationId}/priority` with `@Valid @RequestBody`); test infra: remove the `updatePriority` stub mapping (and `PutMapping` import if unused) and move the priority path into the real endpoints list; update the Javadoc of `ContractStubController` so it says only contract 04 is stubbed.
+- AC: endpoint 2 (URGENT suggestions, NORMAL reset, 400 for missing/invalid priority or past deadline, 404 for unknown application, idempotent repeat, no duplicate alert).
+- Tests: in T8/T9.
+- Blocked: until T2 (alert creation) and T5 (controller class).
 
-**KAN6-T2: Retire the 5 loan stub mappings and rework enforcement** (FR-7, AC9)
-- Modify `src/test/.../auth/security/ContractStubController.java`: remove `listLoanProducts`, `analyzeLoanNeeds`, `createApplication`, `submitApplication`, `uploadDocument`. Keep `/status` and `/priority` stubs (KAN-7), notifications, branches, officers, bookings, feedback. Update the class comment (contracts 01 and 02 are real; 03 and 04 stubbed).
-- Modify `ContractEndpointsEnforcementTest`: add `realLoanEndpoints()` (the five rows, with the existing `ID` constant) and include it in `contractEndpoints()`; remove the five rows from `stubbedEndpoints()`. Real rows follow the existing `realProfileEndpoints` pattern: 401 without key, 401 with invalid key, 401 with replaced key (and new key is not 401), valid customer key and valid employee key give `status != 401` (400/404/415 are expected because bodies are absent). Parameterise the "real endpoint" tests over both real streams.
-- Sequencing: no dependencies, valid before the controllers exist (the key check is a filter) and must land before or with T5 so no ambiguous mapping appears.
-- Test expectations: whole file green; no 2xx assertion remains on real endpoints.
-- AC mapping: AC9 (all five endpoints reject missing, invalid and rotated keys; employee and customer keys have equal access).
+### T7 - Auto status progression (P0, waits on T1, T4)
+- Create: `notification/service/StatusProgressionJob.java` (`@Component`, constructor-injected `LoanApplicationRepository`, `LoanApplicationService`, `@Value("${bankpilot.status-progression.step-delay-seconds:5}") long`, plus `Clock` or `Instant.now()`), `config/SchedulingConfig.java` (`@Configuration @EnableScheduling`), `src/test/resources/application.properties` with `bankpilot.status-progression.step-delay-seconds=86400` and `bankpilot.status-progression.poll-interval-ms=3600000` so existing integration tests are not disturbed.
+- Modify: `src/main/resources/application.yml` (document `bankpilot.status-progression.step-delay-seconds: 5` and `poll-interval-ms: 1000`).
+- AC: demo progression SUBMITTED to UNDER_REVIEW to APPROVED to DISBURSED, a STATUS_UPDATE per step (through T1 events and T4 listener), loanAccountNumber set and loan linked at DISBURSED (already done by `advanceStatus`), idempotent and transactional.
+- Tests: in T8/T9.
+- Blocked: until T1 and T4.
 
----
+### T8 - End-to-end `@SpringBootTest` journey (P1, waits on T3 to T7)
+- Create: `src/test/java/com/bankpilot/notification/NotificationApiIntegrationTest.java` (`RANDOM_PORT`, `TestRestTemplate`, key and `profileId` from `POST /auth/signup` as in `LoanApplicationApiIntegrationTest`). Use `properties = {"bankpilot.status-progression.step-delay-seconds=0"}` and call `StatusProgressionJob.advanceDueApplications()` directly (the large poll interval from the test `application.properties` keeps the scheduler quiet).
+- Journey: create PL-001 application (amount 100000) -> status DRAFT with 4 "Upload ..." pending items and the DRAFT nextStep -> upload SALARY_SLIP named with "mismatch" -> status shows NEEDS_REVIEW with the issue, other 3 pending -> notifications contain DOCUMENT_REQUEST for the 3 missing types, a second upload does not duplicate the remaining ones -> upload remaining documents, submit -> STATUS_UPDATE (SUBMITTED) -> PUT priority URGENT gives suggestions and one URGENT_ALERT, repeating URGENT gives no second alert, past deadline gives 400 "deadline must be a future date", NORMAL resets (empty suggestions) -> unknown application gives 404 on status and priority -> run job three times -> DISBURSED, `GET /profiles/{id}/linked-products` shows the LOAN with the application id -> notifications: 4 STATUS_UPDATE newest first, `unreadOnly=true` and `type=` filters, mark one read (idempotent), unknown notification 404, unknown profile 404, `type=BAD` 400, no key 401.
+- AC: all four endpoints and the main behaviours through the real context.
+- Blocked: until T3 to T7.
 
-**KAN6-T3: Enums, `LoanProduct` persistence and seeder** (FR-1 storage, seed data)
-- Create in `loan/entity`: `LoanCategory`, `DocumentType`, `ApplicationStatus`, `ValidationStatus`, `ApplicationPriority`, `LoanProduct` (table `loan_products`, fields and `@ElementCollection requiredDocuments` per Design Decisions).
-- Create `loan/repository/LoanProductRepository` (`JpaRepository<LoanProduct, String>`) with `findByCategoryOrderByProductIdAsc(LoanCategory)` and `findAllByOrderByProductIdAsc()`.
-- Create `loan/service/LoanProductSeeder` (`ApplicationRunner`, constructor-injected repository, idempotent, PL-001 values exactly as the YAML example; HL-001 collateral true; each other category at least one product; every product has a documented, non-empty `requiredDocuments`).
-- Tests:
-  - `loan/repository/LoanProductRepositoryTest` (`@DataJpaTest`): save/read by string id; element-collection round-trip keeps the document types; category filter; empty result for a category with no rows; ordering.
-  - `loan/service/LoanProductSeederTest` (Mockito): seeds when repository is empty (5 products, all categories present, PL-001 field values); does nothing when products already exist.
-- AC mapping: AC1 (seed data), supports AC2, AC3.
+### T9 - Focused unit and controller tests (P2, waits on T3 to T7)
+Keep to a few classes, happy path plus the key error each:
+- `notification/controller/NotificationControllerTest` and `notification/controller/ApplicationStatusControllerTest` (`@WebMvcTest` plus `@MockBean AuthService`, copy `ProfileControllerTest`): 200 body shape, 404 mapped from service exception, 400 missing `priority`, 400 non-UUID id, 400 malformed body.
+- `notification/service/ApplicationStatusServiceImplTest` (Mockito): pending items and nextStep for DRAFT with and without pending items and for each later status, "Re-upload" for an INVALID document, 404.
+- `notification/service/ApplicationPriorityServiceImplTest` (Mockito): URGENT creates one alert, repeat URGENT no second alert, NORMAL resets, past deadline 400 before lookup, today accepted.
+- `notification/service/NotificationServiceImplTest` and `NotificationEventListenerTest` (Mockito): sort/filter combination, mark-read idempotence, DOCUMENT_REQUEST de-dup, STATUS_UPDATE creation.
+- `notification/service/StatusProgressionJobTest` (Mockito): due application advanced, not-due skipped, one failure does not stop the others.
+- Blocked: until T3 to T7.
 
----
-
-**KAN6-T4: `LoanApplication` and `LoanDocument` persistence** (FR-3, FR-4, FR-5, FR-6 storage; KAN-7 readiness)
-- Create in `loan/entity`: `LoanApplication` (table `loan_applications`, unique constraint on nullable `loanAccountNumber`, `status` default DRAFT, `priority` default NORMAL), `LoanDocument` (table `loan_documents`, `issues` element collection).
-- Create `loan/repository/LoanApplicationRepository` (`JpaRepository<LoanApplication, UUID>`, `existsByLoanAccountNumber(String)`) and `LoanDocumentRepository` (`JpaRepository<LoanDocument, UUID>`, `findByApplicationIdOrderByUploadedAtAsc(UUID)`, `existsByApplicationIdAndDocumentType(UUID, DocumentType)` and a query returning the distinct document types present for an application).
-- Tests (`@DataJpaTest`): `LoanApplicationRepositoryTest` (save returns generated UUID; required-documents snapshot round-trips; null `loanAccountNumber` allowed for many rows; two rows with the same non-null number violate the unique constraint; priority and status persisted) and `LoanDocumentRepositoryTest` (save/read with generated UUID; duplicates of one type allowed; issues list round-trips; list by application is scoped and ordered; distinct types query; documents of another application are not returned).
-- AC mapping: supports AC3, AC5, AC7, AC8.
-
----
-
-**KAN6-T5: Product listing** (FR-1, AC1)
-- Create `loan/dto/LoanProductResponse` (record with the exact YAML field names; `@Schema(name = "LoanProduct")`), `loan/service/LoanProductService` + `LoanProductServiceImpl` (`List<LoanProductResponse> listProducts(LoanCategory category)`; null = all; mapping helper reusable by T6), `loan/controller/LoanProductController` (`@RequestMapping("/loan-products")`, `GET`, `operationId = "listLoanProducts"`, `@Tag("Loan Products")`, `@RequestParam(required = false) LoanCategory category`, `@Operation` plus `@ApiResponse` 200 (array) and 401, `@SecurityRequirement(API_KEY_SCHEME)`).
-- Tests:
-  - `LoanProductServiceImplTest` (Mockito): all, filtered, empty, field mapping complete including `requiredDocuments`.
-  - `LoanProductControllerTest` (`@WebMvcTest`, `@MockBean LoanProductService`, `@MockBean AuthService`): 200 array with all contract fields; `?category=PERSONAL` passes the filter; empty array; each of the five valid category values accepted (boundary of the enum); invalid `?category=FOO` gives 400 `BAD_REQUEST` "category is invalid"; lower-case value gives 400; missing and invalid key give 401 `UNAUTHORIZED` "Missing or invalid API key" with the service never called.
-- AC mapping: AC1 (list and filter, 400 invalid category), AC9.
-
----
-**KAN6-T6: Need analysis** (FR-2, AC2)
-- Create in `loan/dto`: `AnalyzeNeedRequest` (validation per Design Decisions), `EligibilityLevel` enum, `EstimatedOffer` (`amount`, `interestRate`, `tenureMonths` int, `emi`), `NeedAnalysisResponse` (`@Schema(name = "NeedAnalysis")`: `suggestedCategory`, `suggestedProduct` as `LoanProductResponse`, `requiredDocuments`, `eligibility`, `estimatedOffer`, `reasons`).
-- Create `loan/service/LoanNeedAnalysisService` + `LoanNeedAnalysisServiceImpl` (depends on `LoanProductRepository`; mock rules per Design Decisions; no `ProfileService` call; the product mapping helper from T5 is reused through a small package-visible mapper or `LoanProductService`). If a category has no product, fall back to PERSONAL and add a reason (defensive branch, test it).
-- Create `loan/controller/LoanNeedController` (`POST /loan-needs/analyze`, 200, `operationId = "analyzeLoanNeed"`, `@Tag("Need Analysis")`, `@Valid @RequestBody`, responses 200, 400, 401).
-- Tests:
-  - `AnalyzeNeedRequestTest` (validator, mirror `ProfileDtoTest`): valid passes; null `profileId`, null/empty/blank `description` give "profileId is mandatory" / "description is mandatory"; negative or zero income/amount rejected; omitted optional fields pass; description at 2000 chars passes and 2001 fails.
-  - `LoanNeedAnalysisServiceImplTest` (Mockito, table-driven): keyword mapping for each category incl. "home renovation" -> PERSONAL and a purchase phrase -> HOME and default -> PERSONAL; LIKELY with income 85000 and amount 800000 (reason text "Monthly income of 85000 exceeds product minimum of 25000."); NOT_ELIGIBLE with income below minimum (boundary: income equal to minimum is not NOT_ELIGIBLE, minimum minus 1 is); MAYBE when income or amount is missing; amount at exactly `minAmount` and `maxAmount` accepted, above max clamped with a reason; EMI equals the reducing-balance formula for a known case (assert numerically) and tenure is 36; reasons never empty; same input gives identical output (determinism).
-  - `LoanNeedControllerTest` (`@WebMvcTest`): 200 with every contract field; only mandatory fields (no income or amount) gives 200; missing `profileId` gives 400 "profileId is mandatory"; missing/blank `description` gives 400; non-UUID `profileId` gives 400 (malformed body path); malformed JSON gives 400 "Malformed request body"; empty body gives 400; 401 without and with an invalid key.
-- AC mapping: AC2 (200 fields, 400s), AC9.
-
----
-
-**KAN6-T7: Create application** (FR-3, AC3, AC4)
-- Create in `loan/dto`: `CreateLoanApplicationRequest`, `LoanApplicationResponse` (`@Schema(name = "LoanApplication")`: `applicationId`, `profileId`, `productId`, `requestedAmount`, `tenureMonths`, `purpose`, `status`, `loanAccountNumber` nullable, `requiredDocuments`, `createdAt`).
-- Create `loan/service/LoanApplicationService` + `LoanApplicationServiceImpl` (constructor: `LoanApplicationRepository`, `LoanProductRepository`, `ProfileService`, later also `LoanDocumentRepository` and the account-number generator). `createApplication(CreateLoanApplicationRequest)` is `@Transactional`: `profileService.getProfile(profileId)` (propagates `ProfileNotFoundException`), then product lookup (`LoanProductNotFoundException`), then range check (`InvalidLoanRequestException`), then save with status DRAFT, priority NORMAL, `requiredDocuments` copied from the product.
-- Create `loan/controller/LoanApplicationController` (`@RequestMapping("/loan-applications")`, `@Tag("Loan Applications")`) with `POST` returning 201, `operationId = "createLoanApplication"`, responses 201, 400, 401, 404.
-- Tests:
-  - `CreateLoanApplicationRequestTest` (validator): each mandatory field missing gives "<field> is mandatory"; `requestedAmount` 0 and negative rejected, smallest positive accepted; `tenureMonths` 0 and negative rejected, 1 accepted; `purpose` optional, 255 passes, 256 fails.
-  - `LoanApplicationServiceImplTest` (Mockito): happy path (status DRAFT, null `loanAccountNumber`, documents copied from product, priority NORMAL, `createdAt` set); amount exactly min and exactly max accepted; min minus 0.01 and max plus 0.01 give 400; unknown profile gives `ProfileNotFoundException` and nothing is saved and the product repository is not touched; unknown product gives `LoanProductNotFoundException` and nothing saved; the returned DTO never exposes an entity.
-  - `LoanApplicationControllerTest.create...` (`@WebMvcTest`, `@MockBean LoanApplicationService`, `@MockBean AuthService`): 201 full body; each of `profileId`, `productId`, `requestedAmount`, `tenureMonths` missing gives 400 with "<field> is mandatory"; amount 0 / negative and tenure 0 / negative give 400; non-UUID `profileId` gives 400; malformed JSON gives 400; service-thrown profile/product not found gives 404 `NOT_FOUND` ("Profile not found" / "Product not found"); out-of-range amount gives 400; 401 without and with an invalid key.
-- AC mapping: AC3 (201 DRAFT, `requiredDocuments`), AC4 (400s, 404s), AC9.
-
----
-
-**KAN6-T8: Document upload** (FR-4, AC5)
-- Create `loan/dto/DocumentResponse` (`@Schema(name = "Document")`: `documentId`, `applicationId`, `documentType`, `fileName`, `validationStatus`, `uploadedAt`). Create `loan/service/DocumentValidator` (interface: `DocumentValidationResult validate(DocumentType type, String fileName, long sizeBytes)`; result carries `ValidationStatus` and `List<String> issues`), `MockDocumentValidator` (`@Component`, deterministic: for example a SALARY_SLIP whose file name contains "mismatch" gives NEEDS_REVIEW with an issue, everything else VALID; this is the extension point KAN-7 will call, the upload path does not apply the result), `LoanDocumentService` + `LoanDocumentServiceImpl` (`DocumentResponse upload(UUID applicationId, DocumentType type, MultipartFile file)` with filename sanitizing, empty-file check, application existence check, always `PENDING`, `issues` empty).
-- Add `POST /loan-applications/{applicationId}/documents` to `LoanApplicationController` (`consumes = MULTIPART_FORM_DATA_VALUE`, 201, `operationId = "uploadDocument"`, `@RequestPart`/`@RequestParam` for `documentType` and `file`; `@Operation` with the multipart request body documented as required `documentType` + binary `file`; responses 201, 400, 401, 404).
-- Modify `src/main/resources/application.yml`: `spring.servlet.multipart.max-file-size`, `max-request-size` (see Design Decisions).
-- Tests:
-  - `LoanDocumentServiceImplTest` (Mockito with `MockMultipartFile`): happy path returns PENDING with sanitized name (path-traversal names such as `..\\..\\evil.pdf` and `a/b/c.pdf` reduce to the base name; control characters stripped; blank name falls back to `document`); each `DocumentType` accepted; empty file gives 400; unknown application gives 404 and nothing saved; second upload of the same type is accepted (duplicates); upload accepted when application status is not DRAFT; 255-char name accepted and truncated beyond; file bytes and content are not logged (assert via captured output where practical).
-  - `MockDocumentValidatorTest`: deterministic outputs for the documented cases.
-  - `LoanApplicationControllerTest.upload...` (`@WebMvcTest`, `MockMultipartFile`): 201 with contract fields; missing `file` part gives 400; missing `documentType` gives 400; invalid `documentType` value gives 400; empty file gives 400; non-multipart/JSON body gives 415 or 400 with `{code,message}` and never 500; unknown application gives 404 "Application not found"; non-UUID `applicationId` gives 400; oversize upload gives 413/400 with `{code,message}`; 401 without and with an invalid key.
-- AC mapping: AC5 (201 PENDING, 400 missing part or invalid type, 404), AC9.
-
----
-
-**KAN6-T9: Submit application** (FR-5, AC6, AC7)
-- Extend `LoanApplicationService` / `Impl`: `LoanApplicationResponse submit(UUID applicationId)` (`@Transactional`; order per Design Decisions; compares the application's `requiredDocuments` snapshot with the distinct document types present, ignoring `validationStatus`; reports missing types in enum order).
-- Add `POST /loan-applications/{applicationId}/submit` to `LoanApplicationController` (200, `operationId = "submitLoanApplication"`, no body, responses 200, 401, 404, 409).
-- Tests:
-  - `LoanApplicationServiceImplTest` (extend): all required documents present -> SUBMITTED; one missing -> `DOCUMENTS_MISSING` listing exactly that type; none uploaded -> lists all four, comma-separated, in enum order; a required type present only with status INVALID or PENDING still counts as present; an extra OTHER document does not satisfy a required type; extra documents of other types do not mask a missing one; non-DRAFT (already SUBMITTED) -> `APPLICATION_NOT_DRAFT` and status unchanged; unknown id -> 404; a product with an empty required-document list submits straight away (boundary).
-  - `LoanApplicationControllerTest.submit...`: 200 with `status = SUBMITTED`; 404, 409 `DOCUMENTS_MISSING` (body `message` "Missing documents - ADDRESS_PROOF"), 409 `APPLICATION_NOT_DRAFT`; non-UUID id gives 400; a request with a body is accepted/ignored; 401 without and with an invalid key.
-- AC mapping: AC6, AC7, AC9.
-
----
-
-**KAN6-T10: Disbursal transition and loan account number** (FR-6, AC8)
-- Create `loan/service/LoanAccountNumberGenerator` (interface) + `RandomLoanAccountNumberGenerator` (`@Component`, `LN-<current year>-<6 random digits>` with `SecureRandom`, zero-padded; injectable `Clock` for the year).
-- Extend `LoanApplicationService` / `Impl` with `LoanApplicationResponse advanceStatus(UUID applicationId)` and `LoanApplicationResponse reject(UUID applicationId)` (both `@Transactional`; legal steps per Design Decisions; on reaching DISBURSED: generate a number not present in `existsByLoanAccountNumber` (bounded retries, then fail with an internal error), set it, save, call `profileService.linkDisbursedLoan(profileId, applicationId, number)` inside the same transaction). Not exposed over HTTP; no controller change.
-- Tests:
-  - `LoanApplicationServiceImplTest` (extend): SUBMITTED -> UNDER_REVIEW -> APPROVED -> DISBURSED step by step; loan account number set only on DISBURSED; `linkDisbursedLoan` called once with the correct profile id, application id and the generated number; not called on earlier steps; DRAFT or DISBURSED or REJECTED advance gives `INVALID_STATUS_TRANSITION`; reject from UNDER_REVIEW works, reject from other states fails; unknown id gives 404; collision on the first generated number retries and uses the second; link failure (`ProfileNotFoundException` thrown by the mock) propagates.
-  - `RandomLoanAccountNumberGeneratorTest`: matches `^LN-\d{4}-\d{6}$`; year equals the fixed clock's year; leading zeros preserved; repeated calls produce varying values.
-  - Atomicity is proved in T12 against the real context (rollback when linking fails).
-- AC mapping: AC8.
-
----
-
-**KAN6-T11: OpenAPI contract-conformance tests** (NFR: generated spec matches the YAML)
-- Extend `src/test/.../config/OpenApiDocumentationTest.java` (reuse its helpers):
-  - paths and operationIds: `/loan-products` GET `listLoanProducts`, `/loan-needs/analyze` POST `analyzeLoanNeed`, `/loan-applications` POST `createLoanApplication`, `/loan-applications/{applicationId}/submit` POST `submitLoanApplication`, `/loan-applications/{applicationId}/documents` POST `uploadDocument`;
-  - response codes exactly as in the YAML (list 200, 401; analyze 200, 400, 401; create 201, 400, 401, 404; submit 200, 401, 404, 409; upload 201, 400, 401, 404) and each operation requires `ApiKeyAuth`; `/status` and `/priority` paths must not appear;
-  - parameters: `category` optional enum HOME, PERSONAL, BUSINESS, VEHICLE, EDUCATION; `applicationId` uuid path parameter; upload body is `multipart/form-data` with required `documentType` and binary `file`;
-  - schemas `LoanProduct`, `AnalyzeNeedRequest`, `NeedAnalysis`, `CreateLoanApplicationRequest`, `LoanApplication`, `Document` expose exactly the contract fields, required lists, and enum values (status enum of six values, validationStatus four values, eligibility three values, DocumentType five values); `loanAccountNumber` is nullable.
-- Open point: if exact schema names or required lists need `@Schema` annotations on the DTOs, add them in the DTO tasks rather than here; this task only asserts.
-- AC mapping: contract/OpenAPI documentation requirement, AC9 (security on every operation).
-
----
-
-**KAN6-T12: Integration test** (`@SpringBootTest`, AC1 to AC9)
-- Create `loan/LoanApplicationApiIntegrationTest` (`@SpringBootTest(webEnvironment = RANDOM_PORT)`, `TestRestTemplate`, key and `profileId` from `POST /auth/signup` as in `ProfileApiIntegrationTest`). Multipart calls use `MultiValueMap` with `ByteArrayResource` and a file name.
-- Happy journey: list products (all five categories seeded, PL-001 values) and `?category=HOME` filter -> analyze ("home renovation", income 85000, amount 800000 gives PERSONAL, PL-001, LIKELY_ELIGIBLE, non-empty reasons) -> create application (201 DRAFT) -> submit before documents (409 `DOCUMENTS_MISSING` listing all four) -> upload three documents (201 PENDING) -> submit (409 listing `ADDRESS_PROOF`) -> upload the last document -> submit (200 SUBMITTED) -> submit again (409 `APPLICATION_NOT_DRAFT`).
-- Disbursal: call the real `LoanApplicationService.advanceStatus` three times, assert DISBURSED and `loanAccountNumber` matching `LN-\d{4}-\d{6}`, then `GET /profiles/{id}/linked-products` shows `productType=LOAN`, `applicationId` equal to the application id, `productNumber` equal to the account number; `?productType=LOAN` includes it.
-- Atomicity: use `@SpyBean`/`@MockBean ProfileService` in a second small context (or a dedicated nested test class) where `linkDisbursedLoan` throws; assert the application status stays APPROVED and `loanAccountNumber` stays null after the failed `advanceStatus`. Mirror `SignUpRollbackIntegrationTest`.
-- Negatives: no key and invalid key give 401 on all five endpoints; unknown profile (create) 404; unknown product 404; unknown application 404 (submit, upload); non-UUID id 400; invalid category 400; missing description 400; malformed JSON 400; out-of-range amount 400; upload with missing part and with invalid type 400; oversize upload (a file above the configured limit) returns `{code,message}` and not 500 if practical to generate in test, otherwise covered in T8.
-- Optional: assert captured logs (`OutputCaptureExtension`) contain neither file content nor the description text.
-- AC mapping: AC1 to AC9 end to end.
-
----
-
-**KAN6-T13: Quality gate**
-- Run `mvn -B verify` from `backend/`; record command, result and measured JaCoCo line and branch coverage (both >= 80%). Fix real gaps with tests; do not weaken assertions or lower the threshold.
-- Confirm still green and unchanged: `ProfileApiIntegrationTest`, `ProfileControllerTest`, `ProfileServiceImplTest`, `AuthApiIntegrationTest`, `SignUpRollbackIntegrationTest`, `GlobalExceptionHandlerTest` original cases, `OpenApiDocumentationTest` original cases, the KAN-4/KAN-5 enforcement rows.
-- Produce an AC traceability table (AC1 to AC9 + contract docs + coverage) mapping each AC to named tests for the PR "Test Evidence" section.
-- Convention checks: constructor injection only; no entity in any controller or service return type; only `ProfileService` and `ProfileNotFoundException` imported from `com.bankpilot.profile`; a single `@RestControllerAdvice`; no file content, PII or description text in logs; no stack traces in any response; no `/status` or `/priority` code added.
-- Branch, commit and PR actions are outside this plan (delivery workflow).
+### T10 - Final verification (P1, waits on T8, T9)
+- Run `mvn -B verify` from `backend/`. All existing tests must pass. If the JaCoCo gate (line and branch >= 80%) fails because the lean test set lowers the ratio, add only targeted tests for the lowest-coverage new classes; do not weaken the gate or existing tests. Start the app with `mvn -pl bankpilot-app spring-boot:run` and smoke the four endpoints with an API key from `/auth/signup` (Swagger UI at `/api/v1/swagger-ui.html`).
 
 ## 2. Dependency Notes
 
-| Task | Needs | Why |
-|------|-------|-----|
-| T4 | T3 | Entities use `DocumentType`, `ApplicationStatus`, `ValidationStatus`, `ApplicationPriority`, created in T3. |
-| T5 | T2, T3 | Reads `LoanProductRepository`/`LoanProduct` and the enums from T3; T2 removes the `/loan-products` stub so the app context has no ambiguous mapping. |
-| T6 | T2, T3 | Needs seeded product lookup via `LoanProductRepository` and the DTO mapper from T5 (same package, take the mapper with T5 or duplicate-free reuse; coordinate so T5 lands first if the mapper lives in T5). T2 removes the analyze stub. |
-| T7 | T1, T2, T3, T4 | Throws `LoanProductNotFoundException`/`InvalidLoanRequestException` (T1); stub removal (T2); product repository (T3); application entity and repository (T4). |
-| T8 | T1, T2, T4, T7 | Throws `ApplicationNotFoundException` (T1); stub removal (T2); `LoanDocument` entity (T4); adds a method to `LoanApplicationController` created in T7 (same file, sequencing avoids conflicts). |
-| T9 | T1, T2, T4, T7, T8 | `DocumentsMissingException`, `ApplicationNotDraftException` (T1); stub removal (T2); needs documents repository (T4); extends `LoanApplicationService`/controller from T7; T8 so the integration path has documents to check (and to serialise edits to the shared controller). |
-| T10 | T1, T4, T7, T9 | `InvalidStatusTransitionException` (T1); `loanAccountNumber` column and repository query (T4); extends `LoanApplicationService` from T7; transitions start from SUBMITTED produced by T9. |
-| T11 | T5 to T9 | Needs the annotated controllers to generate the spec. |
-| T12 | T5 to T10 | End-to-end journey, uses the real beans for all features including `advanceStatus`. |
-| T13 | T11, T12 | Coverage and AC evidence are meaningful only when all code and tests exist. |
-
-Parallelism: T1, T2, T3 are independent. After T3, T4, T5 and T6 can proceed in parallel (T5 and T6 do not touch application entities). T11 and T12 can run in parallel after T10 (T11 only needs T9).
+- T1 first on the loan side: events, `updatedAt` and `findByStatusIn` are consumed by T4 (listener reacts to events), T5 (status `updatedAt`) and T7 (due-time check).
+- T2 is the base for every notification-producing task (T3 service, T4 listener, T6 alert) and defines the exceptions the handler and T6 need.
+- T3 owns `NotificationService.create`. T4 and T6 can reuse it (or T4 can use the repository directly to avoid waiting).
+- T4 needs T1 (events exist and are published) and T2 (entity and repository).
+- T5 needs T1 only for `updatedAt`; it does not depend on notifications.
+- T6 extends the controller class created in T5 (same file, so sequence it after T5) and needs T2/T3 to create the alert.
+- T7 needs T1 (`findByStatusIn`, `updatedAt`, events published by `advanceStatus`) and T4 (so every step produces its STATUS_UPDATE). The test properties file is part of T7 so that adding `@Scheduled` cannot disturb existing tests.
+- Stub removal in `ContractStubController` is done inside T3, T5 and T6 (one path group each), because a real controller and a stub with the same mapping cause an "Ambiguous mapping" failure at startup in `ContractEndpointsEnforcementTest`.
+- T8 and T9 need the finished production code; T10 closes the loop.
 
 ## 3. Blocked Tasks
 
-Ready now (no blockers): KAN6-T1, KAN6-T2, KAN6-T3.
+| Task | Cannot start until | Unblocked by |
+|------|--------------------|--------------|
+| T3 | T2 | `Notification` entity, repository, `NotificationNotFoundException`, handler |
+| T4 | T1, T2 | Loan events published, notification entity and repository present |
+| T5 | T1 | `LoanApplication.updatedAt` available |
+| T6 | T2, T5 | Alert creation foundation; `ApplicationStatusController` exists |
+| T7 | T1, T4 | `findByStatusIn` and `updatedAt`; listener produces STATUS_UPDATE |
+| T8 | T3, T4, T5, T6, T7 | All endpoints and the job implemented |
+| T9 | T3, T4, T5, T6, T7 | Production classes exist |
+| T10 | T8, T9 | All tests written |
 
-| Task | Blocked on | Unblocked when |
-|------|-----------|----------------|
-| KAN6-T4 | T3 | Enums and `LoanProduct` exist. |
-| KAN6-T5 | T2, T3 | The five loan stubs are removed and `LoanProductRepository` plus seeder exist. |
-| KAN6-T6 | T2, T3 (and T5 if the product mapper is shared) | Stub removed, products available, mapper available. |
-| KAN6-T7 | T1, T2, T3, T4 | Exceptions/handler, stub removal, product and application persistence exist. |
-| KAN6-T8 | T1, T2, T4, T7 | `LoanApplicationController`/service from T7 are merged into the branch. |
-| KAN6-T9 | T1, T2, T4, T7, T8 | Upload merged (shared controller and service files). |
-| KAN6-T10 | T1, T4, T7, T9 | Submit merged so SUBMITTED applications exist for the transition chain. |
-| KAN6-T11 | T5, T6, T7, T8, T9 | All five endpoints are annotated and the context starts. |
-| KAN6-T12 | T5 to T10 | All features, including `advanceStatus`, are in place. |
-| KAN6-T13 | T11, T12 | All tests are written and passing locally. |
+Ready now: T1, T2 (independent, can run in parallel).
 
-No external blockers: Jira and Confluence are not outstanding dependencies, and `ProfileService.linkDisbursedLoan` (KAN-5) is already merged.
+## Assumptions and Open Points
 
-## Open Points and Assumptions
-
-- Mock AI rules, the 409 code `APPLICATION_NOT_DRAFT`, `INVALID_STATUS_TRANSITION`, and the check ordering (profile 404 before product 404, not-DRAFT before documents-missing) are assumptions from the brief; flag them in the PR "Known Limitations". Interest rate selection (lower bound for LIKELY, midpoint for MAYBE, upper bound for NOT) means the response will not reproduce the YAML example value 11.5 exactly; the example is illustrative.
-- File bytes are not persisted (metadata only). Revisit if KAN-7 needs content-based validation.
-- Disbursal has no endpoint, so it is only reachable via the service (tests and a future KAN-7 or scheduler). A scheduler is deliberately not planned.
-- The `loan` package depends on `profile.service.ProfileService` and `profile.exception.ProfileNotFoundException` by explicit decision, which differs from the "no cross-capability dependency" convention; keep it to those two types.
-- `OpenApiConfig` info title still reads "BankPilot - Auth API" (excluded from JaCoCo, not part of operations); leave unless the reviewer wants a neutral title.
-- Jira AC ids beyond AC1 to AC9 in the brief were not available; T13's traceability table must be checked against the Jira issue text.
+- The salary-slip mismatch is triggered by a file name containing "mismatch" (KAN-6 rule kept to avoid changing existing tests). Switching to "every SALARY_SLIP is NEEDS_REVIEW" is a one-line change but requires editing `MockDocumentValidatorTest`; confirm only if the demo needs it.
+- DOCUMENT_REQUEST is raised on upload only (see Finding 8). Optionally also on application creation (one more event in T1) if the demo should show requests before the first upload; not in this plan.
+- `PUT /priority` also bumps `LoanApplication.updatedAt` and writes `LoanApplication.priority`, so it saves the application (optimistic `@Version`); a rare clash with the scheduler returns 409 CONFLICT through the existing handler.
+- Out of scope: EMI_REMINDER / KYC_RENEWAL generation, officer booking (contract 04), OpenAPI conformance tests, REJECTED transitions through the job (job never rejects).

@@ -31,6 +31,7 @@ import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.Spy;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.mock.web.MockMultipartFile;
 
 @ExtendWith(MockitoExtension.class)
@@ -44,6 +45,8 @@ class LoanDocumentServiceImplTest {
     private LoanApplicationRepository applicationRepository;
     @Spy
     private DocumentValidator documentValidator = new MockDocumentValidator();
+    @Mock
+    private ApplicationEventPublisher eventPublisher;
     @InjectMocks
     private LoanDocumentServiceImpl service;
 
