@@ -1,0 +1,72 @@
+<app-site-header />
+
+<main class="bp-auth-page">
+  <div class="container">
+    <div class="row justify-content-center">
+      <div class="col-12 col-sm-10 col-md-7 col-lg-5">
+        <section class="card bp-card p-4 p-md-5" aria-labelledby="login-title">
+          <h1 id="login-title" class="h3 fw-bold mb-1">Sign in to BankPilot</h1>
+          <p class="text-secondary mb-4">Access your loans, applications and bank officer bookings.</p>
+
+          @if (step() === 'credentials') {
+          <form [formGroup]="form" (ngSubmit)="submit()" novalidate>
+            <div class="mb-3">
+              <label for="username" class="form-label">Username</label>
+              <input
+                id="username"
+                type="text"
+                class="form-control"
+                [class.is-invalid]="form.controls.username.touched && form.controls.username.invalid"
+                formControlName="username"
+                autocomplete="username"
+                [attr.aria-invalid]="form.controls.username.touched && form.controls.username.invalid"
+                aria-describedby="username-error"
+              />
+              @if (form.controls.username.touched && form.controls.username.hasError('required')) {
+                <div id="username-error" class="invalid-feedback d-block">Username is required.</div>
+              }
+            </div>
+
+            <div class="mb-3">
+              <label for="password" class="form-label">Password</label>
+              <input
+                id="password"
+                type="password"
+                class="form-control"
+                [class.is-invalid]="form.controls.password.touched && form.controls.password.invalid"
+                formControlName="password"
+                autocomplete="current-password"
+                [attr.aria-invalid]="form.controls.password.touched && form.controls.password.invalid"
+                aria-describedby="password-error"
+              />
+              @if (form.controls.password.touched && form.controls.password.hasError('required')) {
+                <div id="password-error" class="invalid-feedback d-block">Password is required.</div>
+              }
+              @if (form.controls.password.hasError('passwordTooLong')) {
+                <div id="password-error" class="invalid-feedback d-block">Password must be at most 72 bytes.</div>
+              }
+            </div>
+
+            @if (errorMessage(); as message) {
+              <div class="alert alert-danger py-2" role="alert">{{ message }}</div>
+            }
+
+            <button type="submit" class="btn btn-primary w-100 py-2 fw-semibold" [disabled]="submitting()">
+              {{ submitting() ? 'Signing in…' : 'Sign in' }}
+            </button>
+          </form>
+
+          <p class="text-center text-secondary mt-4 mb-0">
+            New to BankPilot? <a routerLink="/signup" class="fw-semibold">Create an account</a>
+          </p>
+          } @else {
+          <app-mfa-verification (verified)="onMfaVerified()" />
+          <button type="button" class="btn btn-link p-0 mt-2" (click)="backToCredentials()">Back to sign in</button>
+          }
+        </section>
+      </div>
+    </div>
+  </div>
+</main>
+
+<app-site-footer />

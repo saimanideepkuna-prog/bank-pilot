@@ -1,0 +1,117 @@
+/* BankPilot shared theme. Bootstrap 5 is loaded first (see angular.json), so these rules override its defaults. */
+
+:root {
+  --bp-primary: #0b3d91;
+  --bp-primary-dark: #082c69;
+  --bp-accent: #f2a900;
+  --bp-page-bg: #eef2f7;
+  --bp-text: #1d2433;
+  --bp-muted: #5b6477;
+  --bp-border: #d3dae6;
+}
+
+body {
+  background: var(--bp-page-bg);
+  color: var(--bp-text);
+  font-family: 'Segoe UI', system-ui, -apple-system, Roboto, Arial, sans-serif;
+  min-height: 100vh;
+  display: flex;
+  flex-direction: column;
+}
+
+a {
+  color: var(--bp-primary);
+  text-decoration: none;
+}
+
+a:hover {
+  color: var(--bp-primary-dark);
+  text-decoration: underline;
+}
+
+h1,
+h2,
+h3 {
+  color: var(--bp-primary-dark);
+}
+
+/* Buttons */
+.btn-primary {
+  --bs-btn-bg: var(--bp-primary);
+  --bs-btn-border-color: var(--bp-primary);
+  --bs-btn-hover-bg: var(--bp-primary-dark);
+  --bs-btn-hover-border-color: var(--bp-primary-dark);
+  --bs-btn-active-bg: var(--bp-primary-dark);
+  --bs-btn-active-border-color: var(--bp-primary-dark);
+  --bs-btn-disabled-bg: var(--bp-primary);
+  --bs-btn-disabled-border-color: var(--bp-primary);
+}
+
+/* Form controls */
+.form-control:focus,
+.form-check-input:focus {
+  border-color: var(--bp-primary);
+  box-shadow: 0 0 0 0.2rem rgba(11, 61, 145, 0.18);
+}
+
+.form-check-input:checked {
+  background-color: var(--bp-primary);
+  border-color: var(--bp-primary);
+}
+
+.form-label {
+  font-weight: 600;
+  font-size: 0.9rem;
+}
+
+/* Cards and page layout */
+.bp-card {
+  border: 0;
+  border-radius: 0.75rem;
+  box-shadow: 0 10px 30px rgba(11, 61, 145, 0.08);
+}
+
+.bp-auth-page {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  padding: 2.5rem 0;
+}
+
+.bp-main {
+  flex: 1;
+  padding: 2.5rem 0;
+}
+
+/* Header and footer */
+.bp-site-header {
+  background: linear-gradient(90deg, var(--bp-primary) 0%, var(--bp-primary-dark) 100%);
+  border-bottom: 4px solid var(--bp-accent);
+}
+
+.bp-brand {
+  color: #fff;
+  font-weight: 700;
+  font-size: 1.35rem;
+  letter-spacing: 0.02em;
+}
+
+.bp-brand:hover {
+  color: #fff;
+  text-decoration: none;
+}
+
+.bp-brand-tagline {
+  color: rgba(255, 255, 255, 0.8);
+  font-size: 0.8rem;
+}
+
+.bp-site-footer {
+  background: var(--bp-primary-dark);
+  color: rgba(255, 255, 255, 0.8);
+  font-size: 0.85rem;
+}
+
+.bp-site-footer a {
+  color: #fff;
+}
