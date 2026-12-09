@@ -1,5 +1,6 @@
 package com.bankpilot.exception;
 
+import com.bankpilot.assistant.exception.AssistantUnavailableException;
 import com.bankpilot.auth.exception.AuthException;
 import com.bankpilot.booking.exception.BookingException;
 import com.bankpilot.loan.exception.LoanException;
@@ -32,6 +33,12 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
 
     private static final Logger log = LoggerFactory.getLogger(GlobalExceptionHandler.class);
     private static final String BAD_REQUEST = "BAD_REQUEST";
+
+    @ExceptionHandler(AssistantUnavailableException.class)
+    public ResponseEntity<ApiError> handleAssistantUnavailable(AssistantUnavailableException ex) {
+        return ResponseEntity.status(HttpStatus.SERVICE_UNAVAILABLE)
+                .body(new ApiError("AI_ASSISTANT_UNAVAILABLE", "AI assistant is temporarily unavailable"));
+    }
 
     @ExceptionHandler(AuthException.class)
     public ResponseEntity<ApiError> handleAuthException(AuthException ex) {

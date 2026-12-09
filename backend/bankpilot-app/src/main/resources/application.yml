@@ -25,6 +25,10 @@ bankpilot:
     # (SUBMITTED -> UNDER_REVIEW -> APPROVED -> DISBURSED). The job polls every poll-interval-ms.
     step-delay-seconds: 5
     poll-interval-ms: 1000
+  ai:
+    python-assistant:
+      base-url: ${PYTHON_ASSISTANT_BASE_URL:http://localhost:8001}
+      service-token: ${PYTHON_ASSISTANT_TOKEN:}
 
 springdoc:
   swagger-ui:

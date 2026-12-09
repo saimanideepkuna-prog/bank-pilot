@@ -1,0 +1,140 @@
+openapi: 3.0.3
+info:
+  title: BankPilot - Loan Assistant API
+  version: 1.0.0
+  description: |
+    Authenticated chat for loan guidance and financial-literacy questions. The Java API forwards
+    validated requests to a private Python assistant service. Chat text and prior turns are sent
+    to Groq only after explicit user consent; the Python service redacts common identifiers before
+    sending. Configure GROQ_API_KEY only in the Python service, and share PYTHON_ASSISTANT_TOKEN
+    securely between the Java and Python services. The Python service listens on port 8001 by
+    default and should only be reachable from the Java API over a private network. For local
+    development, run `uv sync --extra test` from the repository root, then start
+    `uv run uvicorn loan_assistant.app:app --host 127.0.0.1 --port 8001`.
+    Set PYTHON_ASSISTANT_BASE_URL and PYTHON_ASSISTANT_TOKEN in the Java process; set the same
+    PYTHON_ASSISTANT_TOKEN plus GROQ_API_KEY in the Python process.
+servers:
+  - url: http://localhost:8080/api/v1
+    description: Local demo server
+tags:
+  - name: Loan Assistant
+
+security:
+  - ApiKeyAuth: []
+
+paths:
+  /loan-assistant/chat:
+    post:
+      tags: [Loan Assistant]
+      summary: Ask the BankPilot loan assistant
+      description: |
+        Returns generative loan guidance grounded in the current BankPilot product catalogue.
+        For authoritative eligibility and bookings, use the existing loan-analysis and booking APIs.
+      operationId: chatWithLoanAssistant
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AssistantChatRequest'
+            example:
+              message: I want a 5 lakh personal loan for a kitchen renovation. What documents do I need?
+              history: []
+              groqConsent: true
+      responses:
+        '200':
+          description: Assistant response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AssistantChatResponse'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '503':
+          description: Python assistant service or Groq Cloud is unavailable
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+              example:
+                code: AI_ASSISTANT_UNAVAILABLE
+                message: AI assistant is temporarily unavailable
+
+components:
+  securitySchemes:
+    ApiKeyAuth:
+      type: apiKey
+      in: header
+      name: x-api-key
+
+  schemas:
+    AssistantRole:
+      type: string
+      enum: [USER, ASSISTANT]
+
+    AssistantChatMessage:
+      type: object
+      required: [role, content]
+      properties:
+        role:
+          $ref: '#/components/schemas/AssistantRole'
+        content:
+          type: string
+          maxLength: 2000
+
+    AssistantChatRequest:
+      type: object
+      required: [message, history, groqConsent]
+      properties:
+        message:
+          type: string
+          minLength: 1
+          maxLength: 2000
+        history:
+          type: array
+          maxItems: 12
+          items:
+            $ref: '#/components/schemas/AssistantChatMessage'
+        groqConsent:
+          type: boolean
+          enum: [true]
+
+    AssistantChatResponse:
+      type: object
+      required: [reply, model]
+      properties:
+        reply:
+          type: string
+        model:
+          type: string
+
+    Error:
+      type: object
+      properties:
+        code:
+          type: string
+        message:
+          type: string
+
+  responses:
+    BadRequest:
+      description: Invalid request or missing consent
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+          example:
+            code: BAD_REQUEST
+            message: groqConsent must be accepted
+
+    Unauthorized:
+      description: Missing or invalid API key
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+          example:
+            code: UNAUTHORIZED
+            message: Missing or invalid API key

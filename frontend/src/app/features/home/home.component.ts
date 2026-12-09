@@ -1,5 +1,5 @@
 import { Component, inject } from '@angular/core';
-import { Router } from '@angular/router';
+import { Router, RouterLink } from '@angular/router';
 
 import { ProfileType } from '../../core/auth/auth.models';
 import { AuthService } from '../../core/auth/auth.service';
@@ -10,7 +10,7 @@ import { SiteHeaderComponent } from '../../shared/layout/site-header.component';
 @Component({
   selector: 'app-home',
   standalone: true,
-  imports: [SiteHeaderComponent, SiteFooterComponent],
+  imports: [SiteHeaderComponent, SiteFooterComponent, RouterLink],
   template: `
     <app-site-header />
 
@@ -25,6 +25,7 @@ import { SiteHeaderComponent } from '../../shared/layout/site-header.component';
             @if (session.profileType) {
               <p class="mb-4">Profile type: <strong>{{ profileTypeLabel(session.profileType) }}</strong></p>
             }
+            <a class="btn btn-primary me-2 mb-2" routerLink="/loan">Open Loan360 AI</a>
           }
           <button type="button" class="btn btn-outline-primary" (click)="logout()">Sign out</button>
         </section>

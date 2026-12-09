@@ -11,6 +11,7 @@ import com.bankpilot.auth.exception.InvalidCredentialsException;
 import com.bankpilot.auth.exception.UnauthorizedException;
 import com.bankpilot.auth.exception.UsernameTakenException;
 import com.bankpilot.auth.service.AuthService;
+import com.bankpilot.assistant.exception.AssistantUnavailableException;
 import com.bankpilot.booking.exception.InvalidBookingRequestException;
 import com.bankpilot.booking.exception.OfficerNotFoundException;
 import com.bankpilot.booking.exception.SlotUnavailableException;
@@ -95,6 +96,17 @@ class GlobalExceptionHandlerTest {
                 .andExpect(status().isUnauthorized())
                 .andExpect(jsonPath("$.code").value("UNAUTHORIZED"))
                 .andExpect(jsonPath("$.message").value("Missing or invalid API key"));
+    }
+
+    @Test
+    void assistantUnavailableMapsTo503WithoutProviderDetails() throws Exception {
+        String body = mockMvc.perform(get("/test/assistant-unavailable"))
+                .andExpect(status().isServiceUnavailable())
+                .andExpect(jsonPath("$.code").value("AI_ASSISTANT_UNAVAILABLE"))
+                .andExpect(jsonPath("$.message").value("AI assistant is temporarily unavailable"))
+                .andReturn().getResponse().getContentAsString();
+
+        assertThat(body).doesNotContain("Groq", "api.groq.com", "api-key");
     }
 
     @Test
@@ -316,6 +328,11 @@ class GlobalExceptionHandlerTest {
         @GetMapping("/test/unauthorized")
         String unauthorized() {
             throw new UnauthorizedException();
+        }
+
+        @GetMapping("/test/assistant-unavailable")
+        String assistantUnavailable() {
+            throw new AssistantUnavailableException();
         }
 
         @GetMapping("/test/profile-not-found")

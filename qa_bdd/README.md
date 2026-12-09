@@ -26,19 +26,29 @@ cd frontend
 npm start
 ```
 
-Install the QA dependencies and run the API scenarios from the repository root:
+Install the shared Python dependencies from the repository root:
 
 ```powershell
-cd qa_bdd
-uv sync
-uv run pytest
+uv sync --extra test
+```
+
+Run the API BDD scenarios from the repository root:
+
+```powershell
+uv run pytest qa_bdd/steps
+```
+
+Run the Python assistant tests and enforce the coverage threshold:
+
+```powershell
+uv run pytest assistant-python/tests --cov=loan_assistant --cov-branch --cov-fail-under=80
 ```
 
 The browser scenario is opt-in. Set `BANKPILOT_FRONTEND_URL` to enable it:
 
 ```powershell
 $env:BANKPILOT_FRONTEND_URL = "http://localhost:4200"
-uv run pytest -m frontend
+uv run pytest qa_bdd/steps -m frontend
 ```
 
 The API base URL can be overridden with `BANKPILOT_API_URL` or `--api-base-url`.
@@ -51,10 +61,13 @@ selected in the browser.
 
 ## Known feature gaps
 
-The slides describe premium-tier access and profile re-verification, AI-guided
-product/document recommendations in the browser, and officer discovery/booking
-in the browser. The current backend contract does not implement premium access
-or re-verification, and the Angular app has no loan, notification, or booking
-screens. Those requirements cannot be covered as UI journeys until those
-features are implemented; the corresponding backend API journeys are covered
-where endpoints exist.
+The Angular app now includes a `/loan` assistant screen with chat, eligibility
+analysis, application-draft creation, officer discovery, and consultation
+booking. The BDD browser scenarios still cover signup and authentication rather
+than that screen; assistant-specific behavior is covered by Angular unit tests
+and Python service tests. The BDD API scenarios continue to cover the existing
+loan, officer, and booking endpoints.
+
+Premium access, profile re-verification, Open Banking/Account Aggregator,
+community workflows, audio/chat consultations, directions, and a notifications
+screen are not implemented in this demo.
