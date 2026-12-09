@@ -303,6 +303,14 @@ describe('SubmitStepComponent', () => {
       const result = component['extractMissingDocuments'](message);
       expect(result).toEqual([]);
     });
+
+    it('should extract all document types including ADDRESS_PROOF and BANK_STATEMENT', () => {
+      const message = 'Missing documents - ADDRESS_PROOF, BANK_STATEMENT, OTHER';
+      const result = component['extractMissingDocuments'](message);
+      expect(result).toContain('ADDRESS_PROOF');
+      expect(result).toContain('BANK_STATEMENT');
+      expect(result).toContain('OTHER');
+    });
   });
 
   describe('submit button state', () => {
@@ -342,6 +350,73 @@ describe('SubmitStepComponent', () => {
 
       const button = fixture.nativeElement.querySelector('button.btn-primary') as HTMLButtonElement;
       expect(button.disabled).toBe(false);
+    });
+  });
+
+  describe('error handling edge cases', () => {
+    beforeEach(() => {
+      store.application.set(mockApp);
+      store.status.set(mockStatus);
+      apiService.getStatus.and.returnValue(of(mockStatus));
+    });
+
+    it('should handle 409 error with unknown conflict code', (done) => {
+      const errorResponse = new HttpErrorResponse({
+        error: { code: 'UNKNOWN_CONFLICT', message: 'Unknown conflict error' },
+        status: 409,
+        statusText: 'Conflict',
+      });
+      apiService.submitApplication.and.returnValue(throwError(() => errorResponse));
+
+      component.submit();
+
+      setTimeout(() => {
+        expect(component.submitting()).toBe(false);
+        expect(component.errorMessage()).toContain('Unknown conflict error');
+        expect(component.needsRefresh()).toBe(false);
+        done();
+      }, 100);
+    });
+
+    it('should handle error without error body', (done) => {
+      const errorResponse = new HttpErrorResponse({
+        error: null,
+        status: 500,
+        statusText: 'Internal Server Error',
+      });
+      apiService.submitApplication.and.returnValue(throwError(() => errorResponse));
+
+      component.submit();
+
+      setTimeout(() => {
+        expect(component.submitting()).toBe(false);
+        expect(component.errorMessage()).toContain('could not submit');
+        done();
+      }, 100);
+    });
+
+    it('should refresh status when no application exists', () => {
+      store.application.set(null);
+      component.refreshStatus();
+      expect(apiService.getStatus).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('label and badgeClass methods', () => {
+    it('should return correct document label', () => {
+      expect(component.label('ID_PROOF')).toBe('ID proof');
+      expect(component.label('ADDRESS_PROOF')).toBe('Address proof');
+      expect(component.label('SALARY_SLIP')).toBe('Salary slip');
+      expect(component.label('BANK_STATEMENT')).toBe('Bank statement');
+      expect(component.label('OTHER')).toBe('Other document');
+    });
+
+    it('should return correct badge class', () => {
+      expect(component.badgeClass('VALID')).toBe('text-bg-success');
+      expect(component.badgeClass('INVALID')).toBe('text-bg-danger');
+      expect(component.badgeClass('NEEDS_REVIEW')).toBe('text-bg-warning');
+      expect(component.badgeClass('PENDING')).toBe('text-bg-secondary');
+      expect(component.badgeClass('UNKNOWN')).toBe('text-bg-secondary');
     });
   });
 });
