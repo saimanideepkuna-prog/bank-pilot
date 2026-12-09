@@ -184,4 +184,31 @@ describe('ConfirmationStepComponent', () => {
     expect(compiled.textContent).toContain('Branch:');
     expect(compiled.textContent).toContain('Test Branch');
   });
+
+  it('should handle BRANCH_VISIT mode without selected branch', () => {
+    store.booking.set(mockBranchVisitBooking);
+    store.selectedBranch.set(null);
+    fixture.detectChanges();
+
+    const compiled = fixture.nativeElement as HTMLElement;
+    expect(compiled.textContent).toContain('Branch:');
+    expect(compiled.textContent).toContain('BR-001');
+  });
+
+  it('should not show meeting link for BRANCH_VISIT mode', () => {
+    store.booking.set(mockBranchVisitBooking);
+    fixture.detectChanges();
+
+    const compiled = fixture.nativeElement as HTMLElement;
+    expect(compiled.textContent).not.toContain('Meeting Link:');
+    expect(compiled.querySelector('a[href*="meet.example.com"]')).toBeFalsy();
+  });
+
+  it('should not show branch details for VIDEO mode', () => {
+    store.booking.set(mockVideoBooking);
+    fixture.detectChanges();
+
+    const compiled = fixture.nativeElement as HTMLElement;
+    expect(compiled.textContent).not.toContain('Branch:');
+  });
 });

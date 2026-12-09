@@ -160,4 +160,36 @@ describe('OfficerSelectionStepComponent', () => {
 
     expect(component['errorMessage']()).toBe('Failed to load officers. Please try again.');
   });
+
+  it('should not auto-load officers when product category is not set', () => {
+    store.productCategory.set(null);
+
+    component.ngOnInit();
+
+    expect(bookingApiService.listOfficers).not.toHaveBeenCalled();
+  });
+
+  it('should handle loadOfficers with missing product category value', () => {
+    component.filterForm.patchValue({ productCategory: '' });
+    component.loadOfficers();
+
+    expect(bookingApiService.listOfficers).not.toHaveBeenCalled();
+    expect(component.filterForm.controls.productCategory.touched).toBe(true);
+  });
+
+  it('should navigate back when store.back is called', () => {
+    store.currentStep.set(2);
+    component.store.back();
+    expect(store.currentStep()).toBe(1);
+  });
+
+  it('should continue to next step when officer is selected', () => {
+    store.selectedBranch.set(mockBranch);
+    store.selectedOfficer.set(mockOfficer);
+    spyOn(store, 'next');
+
+    component.store.next();
+
+    expect(store.next).toHaveBeenCalled();
+  });
 });

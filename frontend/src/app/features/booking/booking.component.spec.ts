@@ -1,5 +1,6 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
-import { RouterLink } from '@angular/router';
+import { RouterLink, ActivatedRoute } from '@angular/router';
+import { of } from 'rxjs';
 
 import { BookingComponent } from './booking.component';
 import { BookingStore, BOOKING_STEPS } from './booking.store';
@@ -27,7 +28,17 @@ describe('BookingComponent', () => {
         BookingDetailsStepComponent,
         ConfirmationStepComponent,
       ],
-      providers: [BookingStore],
+      providers: [
+        BookingStore,
+        {
+          provide: ActivatedRoute,
+          useValue: {
+            params: of({}),
+            queryParams: of({}),
+            snapshot: { params: {}, queryParams: {} },
+          },
+        },
+      ],
     }).compileComponents();
 
     fixture = TestBed.createComponent(BookingComponent);
