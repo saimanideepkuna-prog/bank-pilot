@@ -1,8 +1,11 @@
 /** Types for the Officer Booking API (docs/api/04-officer-booking-api.yaml). */
 
+import { LoanCategory } from '../loan/loan.models';
+
 export type LocationType = 'BRANCH' | 'ATM' | 'PARTNER_OFFICE';
 
-export type ProductCategory = 'HOME' | 'PERSONAL' | 'BUSINESS' | 'VEHICLE' | 'EDUCATION';
+/** ProductCategory from the Officer API is the same as LoanCategory. */
+export type ProductCategory = LoanCategory;
 
 export type OfficerRole = 'RELATIONSHIP_MANAGER' | 'LOAN_OFFICER';
 
@@ -85,13 +88,9 @@ export const LOCATION_TYPE_LABELS: Record<LocationType, string> = {
   PARTNER_OFFICE: 'Partner Office',
 };
 
-export const PRODUCT_CATEGORY_LABELS: Record<ProductCategory, string> = {
-  HOME: 'Home Loan',
-  PERSONAL: 'Personal Loan',
-  BUSINESS: 'Business Loan',
-  VEHICLE: 'Vehicle Loan',
-  EDUCATION: 'Education Loan',
-};
+/** Re-export LOAN_CATEGORY_LABELS as PRODUCT_CATEGORY_LABELS for consistency with API naming. */
+import { LOAN_CATEGORY_LABELS } from '../loan/loan.models';
+export const PRODUCT_CATEGORY_LABELS: Record<ProductCategory, string> = LOAN_CATEGORY_LABELS;
 
 export const OFFICER_ROLE_LABELS: Record<OfficerRole, string> = {
   RELATIONSHIP_MANAGER: 'Relationship Manager',

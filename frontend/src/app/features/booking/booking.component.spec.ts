@@ -1,43 +1,41 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
-import { RouterLink, ActivatedRoute } from '@angular/router';
-import { of } from 'rxjs';
+import { provideRouter } from '@angular/router';
+import { provideHttpClient } from '@angular/common/http';
+import { provideHttpClientTesting } from '@angular/common/http/testing';
 
 import { BookingComponent } from './booking.component';
 import { BookingStore, BOOKING_STEPS } from './booking.store';
-import { BranchSearchStepComponent } from './branch-search-step.component';
-import { OfficerSelectionStepComponent } from './officer-selection-step.component';
-import { BookingDetailsStepComponent } from './booking-details-step.component';
-import { ConfirmationStepComponent } from './confirmation-step.component';
-import { SiteHeaderComponent } from '../../shared/layout/site-header.component';
-import { SiteFooterComponent } from '../../shared/layout/site-footer.component';
+import { API_BASE_URL } from '../../core/auth/api-base-url';
+import { AuthService } from '../../core/auth/auth.service';
+import { AuthSession } from '../../core/auth/auth.models';
 
 describe('BookingComponent', () => {
   let component: BookingComponent;
   let fixture: ComponentFixture<BookingComponent>;
   let store: BookingStore;
 
+  const mockSession: AuthSession = {
+    userId: 'user-123',
+    userType: 'CUSTOMER',
+    username: 'testuser',
+    apiKey: 'test-key',
+    profileId: 'prof-123',
+  };
+
   beforeEach(async () => {
+    const authServiceStub = {
+      session: jasmine.createSpy('session').and.returnValue(mockSession),
+    };
+
     await TestBed.configureTestingModule({
-      imports: [
-        BookingComponent,
-        RouterLink,
-        SiteHeaderComponent,
-        SiteFooterComponent,
-        BranchSearchStepComponent,
-        OfficerSelectionStepComponent,
-        BookingDetailsStepComponent,
-        ConfirmationStepComponent,
-      ],
+      imports: [BookingComponent],
       providers: [
         BookingStore,
-        {
-          provide: ActivatedRoute,
-          useValue: {
-            params: of({}),
-            queryParams: of({}),
-            snapshot: { params: {}, queryParams: {} },
-          },
-        },
+        provideRouter([]),
+        provideHttpClient(),
+        provideHttpClientTesting(),
+        { provide: API_BASE_URL, useValue: 'http://test-api' },
+        { provide: AuthService, useValue: authServiceStub },
       ],
     }).compileComponents();
 

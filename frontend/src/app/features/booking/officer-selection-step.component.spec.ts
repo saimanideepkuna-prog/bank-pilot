@@ -142,8 +142,8 @@ describe('OfficerSelectionStepComponent', () => {
   });
 
   it('should format product category labels correctly', () => {
-    expect(component.productLabel('HOME')).toBe('Home Loan');
-    expect(component.productLabel('PERSONAL')).toBe('Personal Loan');
+    expect(component.productLabel('HOME')).toBe('Home');
+    expect(component.productLabel('PERSONAL')).toBe('Personal');
   });
 
   it('should navigate back to branch search', () => {
