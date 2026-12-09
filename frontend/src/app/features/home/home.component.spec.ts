@@ -69,6 +69,12 @@ describe('HomeComponent', () => {
       expect(el().textContent).toContain('Individual');
     });
 
+    it('links to the notifications and status page', () => {
+      const notificationsLink = el().querySelector('a[routerLink="/notifications"]');
+      expect(notificationsLink).toBeTruthy();
+      expect(notificationsLink?.textContent).toContain('Notifications and status');
+    });
+
     it('shows apply for loan button for customers', () => {
       const loanLink = el().querySelector('a[routerLink="/loan"]');
       expect(loanLink).toBeTruthy();

@@ -29,6 +29,7 @@ import { SiteHeaderComponent } from '../../shared/layout/site-header.component';
           <div class="d-flex flex-wrap gap-2">
             @if (auth.session()?.userType === 'CUSTOMER') {
               <a routerLink="/loan" class="btn btn-primary">Apply for a loan</a>
+              <a routerLink="/notifications" class="btn btn-outline-primary">Notifications and status</a>
             }
             <button type="button" class="btn btn-outline-primary" (click)="logout()">Sign out</button>
           </div>
