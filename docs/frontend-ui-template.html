@@ -1,0 +1,1320 @@
+<!doctype html>
+<html lang="en">
+<!--
+  APPLICATION WALKTHROUGH TEMPLATE
+
+  This is a reusable template for creating interactive HTML walkthroughs that demonstrate
+  application UI flows. It's based on the structure of loan-application.html.
+
+  HOW TO USE THIS TEMPLATE:
+  1. Update the <title> tag below with your walkthrough name
+  2. Customize the TOC title and subtitle in the .toc section
+  3. Update the SCREENS array in JavaScript with your screen definitions
+  4. Replace the placeholder content in each <section class="screen"> with your mockups
+  5. Adjust the site header logo and branding as needed
+  6. Customize CSS custom properties in :root to match your brand colors
+
+  STRUCTURE:
+  - Head: Contains meta tags, title, and embedded CSS styles
+  - Body: Contains the walkthrough shell with sidebar and main content
+    - Sidebar (.toc): Table of contents navigation (auto-generated from SCREENS array)
+    - Main (.main): Contains the topbar, layout grid, and screen sections
+      - Layout: Two-column grid with app mockup and note sidebar
+      - App (.app): The mocked application screens
+      - Note (.note): API documentation and screen explanations (auto-updated)
+  - Navigation bar (.nav): Previous/Next buttons at bottom
+  - Script: JavaScript for screen switching and navigation
+
+  ADDING NEW SCREENS:
+  1. Add a <section class="screen" data-id="your-screen-id"> in the .page container
+  2. Add an entry to the SCREENS array with matching id, group, title, and details
+  3. The TOC and navigation will update automatically
+-->
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Application Walkthrough Template</title>
+  <style>
+    /* ==================== CSS CUSTOM PROPERTIES ==================== */
+    /* Customize these color variables to match your brand */
+    :root {
+      --primary: #0b3d91;        /* Primary brand color (buttons, headers) */
+      --primary-dark: #082c69;   /* Darker shade for gradients and emphasis */
+      --accent: #f2a900;         /* Accent color (highlights, borders) */
+      --page: #eef2f7;           /* Page background */
+      --text: #1d2433;           /* Primary text color */
+      --muted: #5b6477;          /* Muted/secondary text */
+      --border: #d3dae6;         /* Border color */
+      --ok: #198754;             /* Success/valid state */
+      --warn: #ffc107;           /* Warning state */
+      --bad: #dc3545;            /* Error/invalid state */
+    }
+
+    /* ==================== BASE STYLES ==================== */
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: 'Segoe UI', system-ui, -apple-system, Roboto, Arial, sans-serif;
+      color: var(--text);
+      background: #dfe5ee;
+    }
+    a { color: var(--primary); text-decoration: none; }
+    code {
+      background: #eef2f7;
+      padding: 1px 5px;
+      border-radius: 4px;
+      font-size: .85em;
+    }
+
+    /* ==================== WALKTHROUGH SHELL ==================== */
+    /* Two-column layout: sidebar + main content */
+    .shell {
+      display: grid;
+      grid-template-columns: 270px 1fr;
+      min-height: 100vh;
+    }
+
+    /* ==================== TABLE OF CONTENTS SIDEBAR ==================== */
+    .toc {
+      background: #fff;
+      border-right: 1px solid var(--border);
+      padding: 1rem;
+      position: sticky;
+      top: 0;
+      height: 100vh;
+      overflow-y: auto;
+    }
+    .toc h1 {
+      font-size: 1.05rem;
+      margin: 0 0 .25rem;
+      color: var(--primary-dark);
+    }
+    .toc p.sub {
+      margin: 0 0 1rem;
+      font-size: .8rem;
+      color: var(--muted);
+    }
+    .toc h2 {
+      font-size: .7rem;
+      text-transform: uppercase;
+      letter-spacing: .06em;
+      color: var(--muted);
+      margin: 1rem 0 .35rem;
+    }
+    .toc button {
+      display: flex;
+      gap: .5rem;
+      width: 100%;
+      text-align: left;
+      border: 0;
+      background: none;
+      padding: .45rem .5rem;
+      border-radius: .4rem;
+      cursor: pointer;
+      font: inherit;
+      font-size: .88rem;
+      color: var(--text);
+    }
+    .toc button:hover { background: var(--page); }
+    .toc button.active {
+      background: var(--primary);
+      color: #fff;
+    }
+    .toc .n {
+      flex: none;
+      width: 1.5rem;
+      height: 1.5rem;
+      border-radius: 50%;
+      background: var(--page);
+      border: 1px solid var(--border);
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      font-size: .72rem;
+      font-weight: 700;
+      color: var(--primary-dark);
+    }
+    .toc button.active .n {
+      background: var(--accent);
+      border-color: var(--accent);
+      color: #000;
+    }
+
+    /* ==================== MAIN CONTENT AREA ==================== */
+    .main {
+      padding: 1.25rem 1.5rem 5rem;
+      min-width: 0;
+    }
+
+    /* Topbar: Screen title and counter */
+    .topbar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 1rem;
+      margin-bottom: 1rem;
+      flex-wrap: wrap;
+    }
+    .topbar h2 {
+      margin: 0;
+      font-size: 1.15rem;
+    }
+    .topbar .count {
+      color: var(--muted);
+      font-size: .85rem;
+    }
+
+    /* Layout: App mockup + API note sidebar */
+    .layout {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) 300px;
+      gap: 1.25rem;
+      align-items: start;
+    }
+
+    /* Note sidebar: API documentation and screen explanations */
+    .note {
+      background: #fff;
+      border-radius: .6rem;
+      padding: 1rem;
+      border-left: 4px solid var(--accent);
+      font-size: .88rem;
+      position: sticky;
+      top: 1rem;
+    }
+    .note h3 {
+      margin: 0 0 .5rem;
+      font-size: .8rem;
+      text-transform: uppercase;
+      letter-spacing: .05em;
+      color: var(--muted);
+    }
+    .note p {
+      margin: 0 0 .75rem;
+    }
+
+    /* API documentation code blocks */
+    .api {
+      display: block;
+      margin: 0 0 .4rem;
+      font-family: Consolas, monospace;
+      font-size: .8rem;
+      background: #0f172a;
+      color: #e2e8f0;
+      padding: .35rem .5rem;
+      border-radius: .35rem;
+      word-break: break-all;
+    }
+
+    /* ==================== BOTTOM NAVIGATION BAR ==================== */
+    .nav {
+      position: fixed;
+      left: 270px;
+      right: 0;
+      bottom: 0;
+      background: #fff;
+      border-top: 1px solid var(--border);
+      padding: .6rem 1.5rem;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 1rem;
+      z-index: 5;
+    }
+    .nav button {
+      font: inherit;
+      font-weight: 600;
+      padding: .5rem 1.2rem;
+      border-radius: .4rem;
+      border: 1px solid var(--primary);
+      background: var(--primary);
+      color: #fff;
+      cursor: pointer;
+    }
+    .nav button.secondary {
+      background: #fff;
+      color: var(--primary);
+    }
+    .nav button:disabled {
+      opacity: .4;
+      cursor: not-allowed;
+    }
+    .hint {
+      color: var(--muted);
+      font-size: .8rem;
+    }
+
+    /* ==================== MOCKED APPLICATION STYLES ==================== */
+    /* These styles apply to the content inside the app mockup */
+
+    .app {
+      background: var(--page);
+      border-radius: .6rem;
+      overflow: hidden;
+      box-shadow: 0 8px 30px rgba(11, 61, 145, .15);
+      display: flex;
+      flex-direction: column;
+      min-height: 640px;
+      border: 1px solid var(--border);
+    }
+
+    /* Site header and footer */
+    .site-header {
+      background: linear-gradient(90deg, var(--primary), var(--primary-dark));
+      border-bottom: 4px solid var(--accent);
+      padding: .75rem 1.5rem;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 1rem;
+    }
+    .site-header .logo {
+      height: 40px;
+      background: #fff;
+      border-radius: 8px;
+      padding: 4px 10px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-weight: 700;
+      color: var(--primary);
+    }
+    .tagline {
+      color: rgba(255, 255, 255, .8);
+      font-size: .8rem;
+    }
+    .site-footer {
+      background: var(--primary-dark);
+      color: rgba(255, 255, 255, .8);
+      font-size: .85rem;
+      padding: 1rem 1.5rem;
+      display: flex;
+      justify-content: space-between;
+      gap: 1rem;
+      flex-wrap: wrap;
+    }
+
+    /* Page content area */
+    .page {
+      flex: 1;
+      padding: 2rem 1.5rem;
+    }
+
+    /* Utility classes */
+    .center {
+      display: flex;
+      justify-content: center;
+    }
+
+    /* Card component */
+    .card {
+      background: #fff;
+      border-radius: .75rem;
+      box-shadow: 0 10px 30px rgba(11, 61, 145, .08);
+      padding: 2rem;
+    }
+    .card.narrow {
+      width: 100%;
+      max-width: 440px;
+    }
+
+    /* Typography */
+    h1.t {
+      font-size: 1.5rem;
+      margin: 0 0 .25rem;
+      font-weight: 700;
+    }
+    h2.s {
+      font-size: 1.15rem;
+      margin: 0 0 .25rem;
+      font-weight: 700;
+    }
+    h3.m {
+      font-size: 1rem;
+      margin: 1rem 0 .5rem;
+    }
+    .muted {
+      color: var(--muted);
+    }
+    .small {
+      font-size: .82rem;
+    }
+
+    /* Form components */
+    label {
+      display: block;
+      font-weight: 600;
+      font-size: .9rem;
+      margin-bottom: .3rem;
+    }
+    .field {
+      margin-bottom: 1rem;
+    }
+    .input, select.input, textarea.input {
+      width: 100%;
+      padding: .5rem .75rem;
+      border: 1px solid var(--border);
+      border-radius: .4rem;
+      font: inherit;
+      background: #fff;
+      color: var(--text);
+    }
+    .input.bad {
+      border-color: var(--bad);
+    }
+    .err {
+      color: var(--bad);
+      font-size: .82rem;
+      margin-top: .25rem;
+    }
+    .help {
+      color: var(--muted);
+      font-size: .8rem;
+      margin-top: .25rem;
+    }
+
+    /* Button component */
+    .btn {
+      display: inline-block;
+      font: inherit;
+      font-weight: 600;
+      padding: .55rem 1.4rem;
+      border-radius: .4rem;
+      border: 1px solid var(--primary);
+      background: var(--primary);
+      color: #fff;
+      cursor: default;
+    }
+    .btn.block {
+      width: 100%;
+      text-align: center;
+      padding: .65rem;
+    }
+    .btn.out {
+      background: #fff;
+      color: var(--primary);
+    }
+    .btn.sm {
+      padding: .25rem .7rem;
+      font-size: .82rem;
+      font-weight: 500;
+    }
+    .btn.gray {
+      background: #fff;
+      color: var(--muted);
+      border-color: var(--border);
+    }
+
+    /* Layout helpers */
+    .row {
+      display: flex;
+      gap: 1rem;
+      flex-wrap: wrap;
+    }
+    .row > * {
+      flex: 1 1 200px;
+    }
+
+    /* Radio buttons */
+    .radios {
+      display: flex;
+      gap: 1.25rem;
+      flex-wrap: wrap;
+    }
+    .radios span {
+      display: inline-flex;
+      gap: .35rem;
+      align-items: center;
+      font-size: .9rem;
+    }
+    .radios i {
+      width: 14px;
+      height: 14px;
+      border-radius: 50%;
+      border: 1px solid #8a94a8;
+      display: inline-block;
+    }
+    .radios i.on {
+      border: 4px solid var(--primary);
+    }
+
+    /* Alert component */
+    .alert {
+      padding: .6rem .9rem;
+      border-radius: .4rem;
+      font-size: .9rem;
+      margin-bottom: 1rem;
+    }
+    .alert.ok {
+      background: #d1e7dd;
+      color: #0f5132;
+    }
+    .alert.warn {
+      background: #fff3cd;
+      color: #664d03;
+    }
+    .alert.info {
+      background: #cff4fc;
+      color: #055160;
+    }
+    .alert.bad {
+      background: #f8d7da;
+      color: #842029;
+    }
+    .alert ul {
+      margin: .3rem 0 0;
+      padding-left: 1.2rem;
+    }
+
+    /* Badge component */
+    .badge {
+      display: inline-block;
+      font-size: .72rem;
+      font-weight: 700;
+      padding: .25em .6em;
+      border-radius: .35rem;
+      color: #fff;
+      background: #6c757d;
+    }
+    .badge.ok { background: var(--ok); }
+    .badge.warn { background: var(--warn); color: #000; }
+    .badge.bad { background: var(--bad); }
+    .badge.light {
+      background: #f8f9fa;
+      color: var(--text);
+      border: 1px solid var(--border);
+      font-weight: 600;
+    }
+
+    /* Definition list (detail view) */
+    dl.det {
+      display: grid;
+      grid-template-columns: 150px 1fr;
+      gap: .45rem 1rem;
+      margin: 1rem 0;
+      font-size: .92rem;
+    }
+    dl.det dt {
+      color: var(--muted);
+      font-weight: 600;
+    }
+    dl.det dd {
+      margin: 0;
+      word-break: break-word;
+    }
+
+    /* Box container */
+    .box {
+      background: var(--page);
+      border-radius: .6rem;
+      padding: 1.1rem;
+      margin-bottom: 1rem;
+    }
+
+    /* Stats grid */
+    .stats {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(120px, 1fr));
+      gap: 1rem;
+      margin: .75rem 0;
+    }
+    .stats .l {
+      font-size: .7rem;
+      text-transform: uppercase;
+      letter-spacing: .04em;
+      color: var(--muted);
+    }
+    .stats .v {
+      font-size: 1.1rem;
+      font-weight: 700;
+      color: var(--primary-dark);
+    }
+
+    /* List component */
+    ul.list {
+      list-style: none;
+      margin: 0 0 1rem;
+      padding: 0;
+      border: 1px solid var(--border);
+      border-radius: .5rem;
+      background: #fff;
+    }
+    ul.list li {
+      padding: .6rem .9rem;
+      border-bottom: 1px solid var(--border);
+      display: flex;
+      justify-content: space-between;
+      gap: .5rem;
+      align-items: center;
+      flex-wrap: wrap;
+      font-size: .92rem;
+    }
+    ul.list li:last-child {
+      border-bottom: 0;
+    }
+
+    /* Toolbar */
+    .toolbar {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: .5rem;
+      flex-wrap: wrap;
+      margin-bottom: 1rem;
+    }
+    .toolbar .btns {
+      display: flex;
+      gap: .4rem;
+    }
+
+    /* Stepper component (for multi-step processes) */
+    .stepper {
+      display: flex;
+      gap: .5rem;
+      list-style: none;
+      padding: 0;
+      margin: 0 0 1.25rem;
+    }
+    .stepper li {
+      flex: 1 1 0;
+      background: #fff;
+      border: 1px solid var(--border);
+      border-bottom: 3px solid var(--border);
+      border-radius: .5rem;
+      padding: .55rem .75rem;
+      display: flex;
+      gap: .55rem;
+      align-items: center;
+      color: var(--muted);
+      min-width: 0;
+    }
+    .stepper li.locked {
+      opacity: .6;
+    }
+    .stepper li.current {
+      border-bottom-color: var(--accent);
+      box-shadow: 0 4px 14px rgba(11, 61, 145, .12);
+    }
+    .stepper .num {
+      flex: none;
+      width: 1.7rem;
+      height: 1.7rem;
+      border-radius: 50%;
+      background: var(--page);
+      border: 1px solid var(--border);
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      font-weight: 700;
+      font-size: .82rem;
+    }
+    .stepper li.current .num {
+      background: var(--primary);
+      border-color: var(--primary);
+      color: #fff;
+    }
+    .stepper li.done .num {
+      background: var(--ok);
+      border-color: var(--ok);
+      color: #fff;
+    }
+    .stepper b {
+      display: block;
+      color: var(--text);
+      font-size: .92rem;
+    }
+    .stepper small {
+      font-size: .72rem;
+    }
+
+    /* Screen visibility control */
+    .screen {
+      display: none;
+    }
+    .screen.active {
+      display: block;
+    }
+
+    /* ==================== RESPONSIVE DESIGN ==================== */
+    /* Tablet: Stack note sidebar below main content */
+    @media (max-width: 1100px) {
+      .layout {
+        grid-template-columns: 1fr;
+      }
+      .note {
+        position: static;
+      }
+    }
+
+    /* Mobile: Stack TOC sidebar and adjust navigation */
+    @media (max-width: 800px) {
+      .shell {
+        grid-template-columns: 1fr;
+      }
+      .toc {
+        position: static;
+        height: auto;
+      }
+      .nav {
+        left: 0;
+      }
+      .stepper small {
+        display: none;
+      }
+      dl.det {
+        grid-template-columns: 1fr;
+      }
+    }
+  </style>
+</head>
+<body>
+<div class="shell">
+  <!-- ==================== TABLE OF CONTENTS SIDEBAR ==================== -->
+  <aside class="toc" aria-label="Screens">
+    <!-- Update this title and subtitle for your walkthrough -->
+    <h1>Your Application Name</h1>
+    <p class="sub">Application walkthrough template with example screens</p>
+    <!-- The TOC is auto-generated from the SCREENS array by JavaScript -->
+    <div id="toc"></div>
+  </aside>
+
+  <!-- ==================== MAIN CONTENT AREA ==================== -->
+  <div class="main">
+    <!-- Topbar: Shows current screen title and counter -->
+    <div class="topbar">
+      <h2 id="screen-title"></h2>
+      <span class="count" id="screen-count"></span>
+    </div>
+
+    <div class="layout">
+      <!-- ==================== MOCKED APPLICATION ==================== -->
+      <div class="app" id="app">
+        <!-- Site header: Customize logo and tagline -->
+        <header class="site-header">
+          <div class="logo">Your Logo</div>
+          <span class="tagline">Your application tagline or description</span>
+        </header>
+
+        <!-- Page content: Contains all screen sections -->
+        <div class="page">
+
+          <!-- ==================== EXAMPLE SCREEN 1: LOGIN FORM ==================== -->
+          <!--
+            This demonstrates a simple form input screen.
+            Key elements: centered card, form fields, button, link
+          -->
+          <section class="screen" data-id="login">
+            <div class="center"><div class="card narrow">
+              <h1 class="t">Sign in</h1>
+              <p class="muted">Example login form with username and password fields.</p>
+              <div class="field">
+                <label>Username</label>
+                <input class="input" value="demo.user" readonly>
+              </div>
+              <div class="field">
+                <label>Password</label>
+                <input class="input" type="password" value="••••••••" readonly>
+              </div>
+              <span class="btn block">Sign in</span>
+              <p class="muted" style="text-align:center;margin:1rem 0 0">
+                Don't have an account? <a href="#signup" data-go="signup"><b>Sign up</b></a>
+              </p>
+            </div></div>
+          </section>
+
+          <!-- ==================== EXAMPLE SCREEN 2: MULTI-FIELD FORM ==================== -->
+          <!--
+            This demonstrates a more complex form with multiple input types.
+            Key elements: form with multiple fields, radio buttons, help text
+          -->
+          <section class="screen" data-id="signup">
+            <div class="center"><div class="card" style="width:100%;max-width:640px">
+              <h1 class="t">Create an account</h1>
+              <p class="muted">Example registration form with various input types.</p>
+
+              <div class="field">
+                <label>Account type</label>
+                <div class="radios">
+                  <span><i class="on"></i>Personal</span>
+                  <span><i></i>Business</span>
+                </div>
+              </div>
+
+              <div class="row">
+                <div class="field">
+                  <label>Full name</label>
+                  <input class="input" value="Demo User" readonly>
+                </div>
+                <div class="field">
+                  <label>Email</label>
+                  <input class="input" value="demo@example.com" readonly>
+                </div>
+              </div>
+
+              <div class="field">
+                <label>Username</label>
+                <input class="input" value="demo.user" readonly>
+                <div class="help">At least 4 characters. Usernames are case-sensitive.</div>
+              </div>
+
+              <div class="field">
+                <label>Password</label>
+                <input class="input" type="password" value="••••••••" readonly>
+                <div class="help">At least 8 characters.</div>
+              </div>
+
+              <span class="btn block">Create account</span>
+              <p class="muted" style="text-align:center;margin:1rem 0 0">
+                Already have an account? <a href="#login" data-go="login"><b>Sign in</b></a>
+              </p>
+            </div></div>
+          </section>
+
+          <!-- ==================== EXAMPLE SCREEN 3: LIST VIEW ==================== -->
+          <!--
+            This demonstrates displaying data in a list format.
+            Key elements: toolbar, list items with badges, status indicators
+          -->
+          <section class="screen" data-id="list">
+            <div class="card">
+              <div class="toolbar">
+                <h1 class="t" style="margin:0">Your Items</h1>
+                <div class="btns">
+                  <span class="btn sm">Add Item</span>
+                  <span class="btn out sm">Filter</span>
+                </div>
+              </div>
+
+              <ul class="list">
+                <li>
+                  <span><b>Item One</b> <span class="muted">· Created 2 days ago</span></span>
+                  <span class="badge ok">Active</span>
+                </li>
+                <li>
+                  <span><b>Item Two</b> <span class="muted">· Created 5 days ago</span></span>
+                  <span class="badge warn">Pending</span>
+                </li>
+                <li>
+                  <span><b>Item Three</b> <span class="muted">· Created 1 week ago</span></span>
+                  <span class="badge light">Draft</span>
+                </li>
+                <li>
+                  <span><b>Item Four</b> <span class="muted">· Created 2 weeks ago</span></span>
+                  <span class="badge bad">Failed</span>
+                </li>
+              </ul>
+
+              <p class="muted small">Showing 4 of 12 items</p>
+            </div>
+          </section>
+
+          <!-- ==================== EXAMPLE SCREEN 4: DETAIL VIEW ==================== -->
+          <!--
+            This demonstrates detailed information display.
+            Key elements: definition list, stats grid, action buttons
+          -->
+          <section class="screen" data-id="detail">
+            <div class="card">
+              <div class="toolbar">
+                <h1 class="t" style="margin:0">Item Details</h1>
+                <div class="btns">
+                  <span class="btn out sm">Edit</span>
+                  <span class="btn out sm">Delete</span>
+                </div>
+              </div>
+
+              <div class="box">
+                <h3 class="m" style="margin-top:0">Basic Information</h3>
+                <dl class="det">
+                  <dt>ID</dt>
+                  <dd><code>abc-123-def-456</code></dd>
+                  <dt>Name</dt>
+                  <dd>Example Item</dd>
+                  <dt>Status</dt>
+                  <dd><span class="badge ok">Active</span></dd>
+                  <dt>Created</dt>
+                  <dd>December 10, 2026, 10:30 AM</dd>
+                  <dt>Last Updated</dt>
+                  <dd>December 10, 2026, 2:45 PM</dd>
+                  <dt>Owner</dt>
+                  <dd>demo.user@example.com</dd>
+                </dl>
+              </div>
+
+              <h3 class="m">Statistics</h3>
+              <div class="stats">
+                <div>
+                  <div class="l">Total Count</div>
+                  <div class="v">1,234</div>
+                </div>
+                <div>
+                  <div class="l">Success Rate</div>
+                  <div class="v">98.5%</div>
+                </div>
+                <div>
+                  <div class="l">Average Time</div>
+                  <div class="v">2.3s</div>
+                </div>
+                <div>
+                  <div class="l">Last Run</div>
+                  <div class="v">5 min ago</div>
+                </div>
+              </div>
+
+              <a href="#list" data-go="list" class="btn out">← Back to list</a>
+            </div>
+          </section>
+
+          <!-- ==================== EXAMPLE SCREEN 5: MULTI-STEP PROCESS ==================== -->
+          <!--
+            This demonstrates a multi-step workflow with stepper component.
+            Key elements: stepper navigation, step indicator, progress tracking
+          -->
+          <section class="screen" data-id="process-step1">
+            <div class="card">
+              <h1 class="t">Multi-Step Process</h1>
+              <p class="muted">Example of a workflow with multiple steps</p>
+
+              <!-- Stepper component shows process progress -->
+              <ol class="stepper">
+                <li class="current">
+                  <span class="num">1</span>
+                  <span>
+                    <b>Setup</b>
+                    <small>Initial configuration</small>
+                  </span>
+                </li>
+                <li class="locked">
+                  <span class="num">2</span>
+                  <span>
+                    <b>Configure</b>
+                    <small>Set options</small>
+                  </span>
+                </li>
+                <li class="locked">
+                  <span class="num">3</span>
+                  <span>
+                    <b>Review</b>
+                    <small>Confirm details</small>
+                  </span>
+                </li>
+                <li class="locked">
+                  <span class="num">4</span>
+                  <span>
+                    <b>Complete</b>
+                    <small>Finalize</small>
+                  </span>
+                </li>
+              </ol>
+
+              <h2 class="s">Step 1: Initial Setup</h2>
+              <p class="muted">Configure your basic settings to get started.</p>
+
+              <div class="field">
+                <label>Project Name</label>
+                <input class="input" value="My Project" readonly>
+              </div>
+
+              <div class="field">
+                <label>Description</label>
+                <textarea class="input" rows="3" readonly>This is an example project description</textarea>
+              </div>
+
+              <a href="#process-step2" data-go="process-step2" class="btn">Continue to Step 2</a>
+            </div>
+          </section>
+
+          <!-- ==================== EXAMPLE SCREEN 6: MULTI-STEP PROCESS (STEP 2) ==================== -->
+          <section class="screen" data-id="process-step2">
+            <div class="card">
+              <h1 class="t">Multi-Step Process</h1>
+
+              <ol class="stepper">
+                <li class="done">
+                  <span class="num">✓</span>
+                  <span>
+                    <b>Setup</b>
+                    <small>Initial configuration</small>
+                  </span>
+                </li>
+                <li class="current">
+                  <span class="num">2</span>
+                  <span>
+                    <b>Configure</b>
+                    <small>Set options</small>
+                  </span>
+                </li>
+                <li class="locked">
+                  <span class="num">3</span>
+                  <span>
+                    <b>Review</b>
+                    <small>Confirm details</small>
+                  </span>
+                </li>
+                <li class="locked">
+                  <span class="num">4</span>
+                  <span>
+                    <b>Complete</b>
+                    <small>Finalize</small>
+                  </span>
+                </li>
+              </ol>
+
+              <h2 class="s">Step 2: Configuration</h2>
+              <p class="muted">Set your preferences and options.</p>
+
+              <div class="field">
+                <label>Notification Frequency</label>
+                <select class="input">
+                  <option>Daily</option>
+                  <option selected>Weekly</option>
+                  <option>Monthly</option>
+                </select>
+              </div>
+
+              <div class="field">
+                <label>Enable Notifications</label>
+                <div class="radios">
+                  <span><i class="on"></i>Yes</span>
+                  <span><i></i>No</span>
+                </div>
+              </div>
+
+              <div style="display:flex;gap:.5rem">
+                <a href="#process-step1" data-go="process-step1" class="btn out">← Back</a>
+                <a href="#confirmation" data-go="confirmation" class="btn">Continue</a>
+              </div>
+            </div>
+          </section>
+
+          <!-- ==================== EXAMPLE SCREEN 7: CONFIRMATION/SUCCESS ==================== -->
+          <!--
+            This demonstrates a success confirmation screen.
+            Key elements: success alert, summary information, next steps
+          -->
+          <section class="screen" data-id="confirmation">
+            <div class="card">
+              <h1 class="t">Success!</h1>
+
+              <div class="alert ok">
+                <b>Your process has been completed successfully.</b>
+                <p style="margin:.5rem 0 0">Your submission ID is <code>REF-2026-12345</code></p>
+              </div>
+
+              <h3 class="m">Summary</h3>
+              <div class="box">
+                <dl class="det">
+                  <dt>Project Name</dt>
+                  <dd>My Project</dd>
+                  <dt>Status</dt>
+                  <dd><span class="badge ok">Completed</span></dd>
+                  <dt>Completed At</dt>
+                  <dd>December 10, 2026, 3:15 PM</dd>
+                  <dt>Reference ID</dt>
+                  <dd><code>REF-2026-12345</code></dd>
+                </dl>
+              </div>
+
+              <h3 class="m">Next Steps</h3>
+              <ul>
+                <li>You will receive a confirmation email within 5 minutes</li>
+                <li>Your request will be processed within 24-48 hours</li>
+                <li>You can track the status from your dashboard</li>
+              </ul>
+
+              <a href="#list" data-go="list" class="btn">Go to Dashboard</a>
+            </div>
+          </section>
+
+          <!-- ==================== EXAMPLE SCREEN 8: ERROR STATE ==================== -->
+          <!--
+            This demonstrates error handling and validation.
+            Key elements: error alerts, validation messages, recovery options
+          -->
+          <section class="screen" data-id="error">
+            <div class="card">
+              <h1 class="t">Validation Error</h1>
+              <p class="muted">Example of form validation errors</p>
+
+              <!-- Error alert at top -->
+              <div class="alert bad">
+                <b>Please fix the following errors:</b>
+                <ul style="margin:.5rem 0 0">
+                  <li>Email address is required</li>
+                  <li>Password must be at least 8 characters</li>
+                </ul>
+              </div>
+
+              <!-- Form fields with validation errors -->
+              <div class="field">
+                <label>Email</label>
+                <input class="input bad" value="" readonly>
+                <div class="err">Email address is required</div>
+              </div>
+
+              <div class="field">
+                <label>Password</label>
+                <input class="input bad" type="password" value="abc" readonly>
+                <div class="err">Password must be at least 8 characters</div>
+              </div>
+
+              <div class="field">
+                <label>Confirm Password</label>
+                <input class="input" type="password" value="" readonly>
+              </div>
+
+              <span class="btn">Submit</span>
+
+              <!-- Example of API error -->
+              <h3 class="m">API Error Example</h3>
+              <div class="alert bad">
+                <b>Server Error (500)</b>
+                <p style="margin:.5rem 0 0">An unexpected error occurred while processing your request. Please try again later.</p>
+                <div class="small muted" style="margin-top:.5rem">
+                  Error ID: <code>ERR-XYZ-789</code>
+                </div>
+              </div>
+
+              <a href="#signup" data-go="signup" class="btn out">Try Again</a>
+            </div>
+          </section>
+
+          <!-- ==================== ADD MORE SCREENS HERE ==================== -->
+          <!--
+            To add a new screen:
+            1. Copy one of the screen sections above
+            2. Change the data-id attribute to a unique identifier
+            3. Update the content inside the section
+            4. Add a matching entry to the SCREENS array in the JavaScript below
+            5. Update any navigation links (data-go attributes) as needed
+          -->
+
+        </div>
+
+        <!-- Site footer: Customize as needed -->
+        <footer class="site-footer">
+          <span>© 2026 Your Company</span>
+          <span>Template version 1.0</span>
+        </footer>
+      </div>
+
+      <!-- ==================== API DOCUMENTATION SIDEBAR ==================== -->
+      <!-- This is auto-populated by JavaScript based on the current screen -->
+      <aside class="note" id="note"></aside>
+    </div>
+  </div>
+</div>
+
+<!-- ==================== BOTTOM NAVIGATION ==================== -->
+<div class="nav">
+  <button class="secondary" id="prev">← Previous</button>
+  <span class="hint">Use the TOC, the buttons, the arrow keys, or click links inside the screen.</span>
+  <button id="next">Next →</button>
+</div>
+
+<script>
+  // ==================== SCREEN DEFINITIONS ====================
+  // Define all screens in the order they should appear in the walkthrough.
+  // Each screen object contains:
+  //   - id: matches the data-id attribute of the corresponding <section class="screen">
+  //   - group: organizes screens in the TOC sidebar (screens with same group are grouped together)
+  //   - title: displayed in TOC and topbar
+  //   - act: short description shown in the note sidebar header
+  //   - text: longer explanation shown in the note sidebar
+  //   - api: array of API calls this screen makes (shown in note sidebar)
+  //
+  // HOW TO CUSTOMIZE:
+  // 1. Update the entries below to match your screens
+  // 2. Add or remove entries as needed (must match your <section> elements)
+  // 3. The 'group' field organizes screens into sections in the TOC
+  // 4. The 'api' array documents backend API calls for this screen
+  const SCREENS = [
+    {
+      id: 'login',
+      group: 'Authentication',
+      title: 'Sign in',
+      act: 'User Login',
+      text: 'User enters username and password to authenticate. This form validates that both fields are filled and submits credentials to the backend.',
+      api: ['POST /api/auth/login → { token, user }']
+    },
+    {
+      id: 'signup',
+      group: 'Authentication',
+      title: 'Sign up',
+      act: 'User Registration',
+      text: 'New user creates an account by providing name, email, username, and password. Form validates email format, username uniqueness, and password strength.',
+      api: ['POST /api/auth/signup → { user, token }', 'GET /api/auth/check-username?username={value} → { available: boolean }']
+    },
+    {
+      id: 'list',
+      group: 'Main Features',
+      title: 'Item List',
+      act: 'Browse Items',
+      text: 'Displays a paginated list of items with status badges. Users can filter, sort, and navigate to individual item details. Demonstrates list/table view pattern.',
+      api: ['GET /api/items?page={n}&limit={m} → { items: [], total, page }']
+    },
+    {
+      id: 'detail',
+      group: 'Main Features',
+      title: 'Item Details',
+      act: 'View Item',
+      text: 'Shows detailed information about a specific item including metadata, statistics, and status. Users can edit or delete the item from this view.',
+      api: ['GET /api/items/{id} → { id, name, status, ... }', 'GET /api/items/{id}/stats → { count, successRate, ... }']
+    },
+    {
+      id: 'process-step1',
+      group: 'Multi-Step Process',
+      title: 'Step 1: Setup',
+      act: 'Multi-Step Flow',
+      text: 'First step of a multi-step process. Users provide initial configuration. The stepper component shows current progress and upcoming steps.',
+      api: []
+    },
+    {
+      id: 'process-step2',
+      group: 'Multi-Step Process',
+      title: 'Step 2: Configure',
+      act: 'Multi-Step Flow',
+      text: 'Second step where users configure options. Previous step is marked as complete. Users can go back or continue forward.',
+      api: ['POST /api/process/configure → { status: "configured" }']
+    },
+    {
+      id: 'confirmation',
+      group: 'Results',
+      title: 'Success',
+      act: 'Success Confirmation',
+      text: 'Confirmation screen shown after successful completion. Displays summary of what was done, reference ID, and next steps for the user.',
+      api: ['POST /api/process/submit → { referenceId, status }']
+    },
+    {
+      id: 'error',
+      group: 'Results',
+      title: 'Error Handling',
+      act: 'Error States',
+      text: 'Demonstrates various error states: form validation errors (client-side) and API errors (server-side). Shows how to display error messages clearly.',
+      api: []
+    }
+  ];
+
+  // ==================== NAVIGATION LOGIC ====================
+  // Create a map of screen IDs to array indices for quick lookup
+  const byId = Object.fromEntries(SCREENS.map((s, i) => [s.id, i]));
+
+  // Get all screen section elements
+  const sections = Object.fromEntries(
+    [...document.querySelectorAll('.screen')].map(el => [el.dataset.id, el])
+  );
+
+  // Current screen index
+  let index = 0;
+
+  /**
+   * Build the table of contents navigation in the sidebar.
+   * Groups screens by their 'group' property and creates clickable buttons.
+   */
+  function buildToc() {
+    const toc = document.getElementById('toc');
+    let currentGroup = '';
+
+    SCREENS.forEach((screen, i) => {
+      // Add group header when group changes
+      if (screen.group !== currentGroup) {
+        currentGroup = screen.group;
+        const heading = document.createElement('h2');
+        heading.textContent = currentGroup;
+        toc.appendChild(heading);
+      }
+
+      // Create button for this screen
+      const button = document.createElement('button');
+      button.dataset.index = i;
+      button.innerHTML = `<span class="n">${i + 1}</span><span>${screen.title}</span>`;
+      button.addEventListener('click', () => show(i));
+      toc.appendChild(button);
+    });
+  }
+
+  /**
+   * Show a specific screen by index.
+   * Updates the visible screen, TOC active state, topbar, note sidebar, and navigation buttons.
+   *
+   * @param {number} i - The index of the screen to show (0-based)
+   * @param {boolean} updateHash - Whether to update the URL hash (default true)
+   */
+  function show(i, updateHash = true) {
+    // Clamp index to valid range
+    index = Math.max(0, Math.min(SCREENS.length - 1, i));
+    const screen = SCREENS[index];
+
+    // Update screen visibility
+    Object.values(sections).forEach(el => el.classList.remove('active'));
+    sections[screen.id].classList.add('active');
+
+    // Update TOC active state
+    document.querySelectorAll('#toc button').forEach(button => {
+      button.classList.toggle('active', Number(button.dataset.index) === index);
+    });
+
+    // Update topbar
+    document.getElementById('screen-title').textContent = screen.title;
+    document.getElementById('screen-count').textContent = `Screen ${index + 1} of ${SCREENS.length}`;
+
+    // Update note sidebar with screen info and API documentation
+    const apiHtml = screen.api.length
+      ? '<h3>API Calls</h3>' + screen.api.map(api => `<code class="api">${api}</code>`).join('')
+      : '';
+    document.getElementById('note').innerHTML = `
+      <h3>${screen.act}</h3>
+      <p>${screen.text}</p>
+      ${apiHtml}
+    `;
+
+    // Update navigation buttons
+    document.getElementById('prev').disabled = (index === 0);
+    document.getElementById('next').disabled = (index === SCREENS.length - 1);
+
+    // Update URL hash
+    if (updateHash) {
+      history.replaceState(null, '', '#' + screen.id);
+    }
+
+    // Scroll to top
+    window.scrollTo({ top: 0 });
+  }
+
+  // ==================== EVENT LISTENERS ====================
+
+  // Previous/Next buttons
+  document.getElementById('prev').addEventListener('click', () => show(index - 1));
+  document.getElementById('next').addEventListener('click', () => show(index + 1));
+
+  // Keyboard navigation (arrow keys)
+  document.addEventListener('keydown', e => {
+    if (e.key === 'ArrowRight') show(index + 1);
+    if (e.key === 'ArrowLeft') show(index - 1);
+  });
+
+  // In-screen navigation links (data-go attribute)
+  // Links with data-go="screen-id" will navigate to that screen
+  document.getElementById('app').addEventListener('click', e => {
+    const link = e.target.closest('[data-go]');
+    if (link) {
+      e.preventDefault();
+      const targetId = link.dataset.go;
+      if (targetId in byId) {
+        show(byId[targetId]);
+      }
+    }
+  });
+
+  // ==================== INITIALIZATION ====================
+
+  // Build the TOC navigation
+  buildToc();
+
+  // Show initial screen (from URL hash or first screen)
+  const startId = location.hash.slice(1);
+  const startIndex = (startId && startId in byId) ? byId[startId] : 0;
+  show(startIndex, false);
+</script>
+</body>
+</html>

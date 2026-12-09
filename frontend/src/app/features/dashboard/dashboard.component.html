@@ -1,0 +1,199 @@
+<app-site-header />
+
+<!-- Nav bar: notification and application status icons -->
+<nav class="bp-nav py-2" aria-label="Customer navigation">
+  <div class="container d-flex align-items-center justify-content-between gap-3">
+    <span class="fw-semibold text-secondary small text-truncate">{{ greeting() }}</span>
+    <div class="d-flex align-items-center gap-2 flex-shrink-0">
+      @if (session()?.userType === 'CUSTOMER') {
+        <a routerLink="/notifications" class="bp-nav-icon" aria-label="Notifications" title="Notifications">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 8a6 6 0 0 0-12 0c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.7 21a2 2 0 0 1-3.4 0"/></svg>
+          @if (unreadCount() > 0) {
+            <span class="bp-nav-badge" aria-hidden="true">{{ unreadCount() }}</span>
+          }
+        </a>
+        <a routerLink="/loan" class="bp-nav-icon" aria-label="Application status" title="Application status">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5" y="3" width="14" height="18" rx="2"/><path d="M9 8h6M9 12h6M9 16l2 2 4-4"/></svg>
+        </a>
+      }
+      <button type="button" class="btn btn-outline-primary btn-sm" (click)="logout()">Sign out</button>
+    </div>
+  </div>
+</nav>
+
+<main class="bp-main">
+  <div class="container">
+    @if (loading()) {
+      <div class="text-center py-5">
+        <div class="spinner-border text-primary" role="status"><span class="visually-hidden">Loading your dashboard</span></div>
+      </div>
+    } @else {
+      @if (loadError() !== null) {
+        <div class="alert alert-danger" role="alert">{{ loadError() }}</div>
+      }
+
+      <!-- Hero -->
+      <section class="bp-hero p-4 p-md-5 mb-4" aria-labelledby="hero-title">
+        <div class="row align-items-center g-4">
+          <div class="col-lg-7">
+            <p class="bp-eyebrow mb-2">360° visibility | AI-powered lending</p>
+            <h1 id="hero-title" class="display-6 fw-bold mb-3">Loan360 AI</h1>
+            <p class="lead mb-4">
+              One place to find the right loan, prepare your documents, and follow every step until the money reaches
+              your account.
+            </p>
+            <div class="bp-hero-cta d-flex flex-wrap gap-2">
+              @if (session()?.userType === 'CUSTOMER') {
+                <a routerLink="/loan" class="btn btn-light fw-semibold">Apply for a loan</a>
+                <a routerLink="/notifications" class="btn btn-outline-light">Track my application</a>
+                <a routerLink="/booking" class="btn btn-outline-light">Book a consultation</a>
+              }
+            </div>
+          </div>
+          <div class="col-lg-5">
+            <div class="row g-3">
+              @for (item of achievements; track item.label) {
+                <div class="col-6">
+                  <div class="bp-stat h-100">
+                    <div class="bp-stat-value">{{ item.value }}</div>
+                    <div class="bp-stat-label">{{ item.label }}</div>
+                  </div>
+                </div>
+              }
+            </div>
+            <p class="small mt-2 mb-0 opacity-75">Sample figures for demonstration.</p>
+          </div>
+        </div>
+      </section>
+
+      <!-- Scroll-linked image showcase -->
+      <section class="mb-5" aria-labelledby="showcase-title">
+        <div class="d-flex flex-wrap justify-content-between align-items-end gap-2 mb-3">
+          <div>
+            <p class="bp-section-title mb-1">Explore</p>
+            <h2 id="showcase-title" class="h4 fw-bold mb-0">What you can do with Loan360 AI</h2>
+          </div>
+          <span class="small text-secondary">Scroll sideways to explore</span>
+        </div>
+        <div class="bp-flow-nav d-flex justify-content-end gap-2 mb-2">
+          <button type="button" class="btn btn-outline-primary btn-sm" aria-label="Show previous photos" (click)="scrollShowcase(-1)">&#8592;</button>
+          <button type="button" class="btn btn-outline-primary btn-sm" aria-label="Show next photos" (click)="scrollShowcase(1)">&#8594;</button>
+        </div>
+        <div #flow class="bp-flow" tabindex="0" aria-label="Loan360 AI photo strip. Drag, scroll or use the buttons.">
+          @for (item of showcase; track item.src) {
+            <article class="bp-flow-card">
+              <img [src]="item.src" [alt]="item.alt" loading="lazy" />
+              <div class="bp-flow-caption">
+                <h3 class="h6 fw-bold mb-1">{{ item.caption }}</h3>
+                <p class="small text-secondary mb-0">{{ item.text }}</p>
+              </div>
+            </article>
+          }
+        </div>
+      </section>
+
+      <!-- What the platform does -->
+      <section class="row g-4 mb-5" aria-labelledby="features-title">
+        <div class="col-12">
+          <p class="bp-section-title mb-1">About the platform</p>
+          <h2 id="features-title" class="h4 fw-bold mb-0">Loan decisions with fewer surprises</h2>
+        </div>
+        <div class="col-12 col-md-4">
+          <article class="bp-panel">
+            <h3 class="h6 fw-bold">Need analysis</h3>
+            <p class="text-secondary small mb-0">
+              Describe what you need in plain language. The guidance suggests a product, the documents you need and how
+              likely you are to be eligible, with reasons.
+            </p>
+          </article>
+        </div>
+        <div class="col-12 col-md-4">
+          <article class="bp-panel">
+            <h3 class="h6 fw-bold">Document checks</h3>
+            <p class="text-secondary small mb-0">
+              Uploaded payslips and statements are checked for missing items and mismatches, so problems are caught
+              before an officer reviews the file.
+            </p>
+          </article>
+        </div>
+        <div class="col-12 col-md-4">
+          <article class="bp-panel">
+            <h3 class="h6 fw-bold">Priority and alerts</h3>
+            <p class="text-secondary small mb-0">
+              Flag an urgent need with a deadline. You receive alerts about pending items and approvals, plus alternatives
+              such as a top-up or overdraft.
+            </p>
+          </article>
+        </div>
+      </section>
+
+      <div class="row g-4 mb-5">
+        <!-- Products -->
+        <div class="col-12 col-lg-5">
+          <section class="bp-panel" aria-labelledby="products-title">
+            <p class="bp-section-title mb-1">Products</p>
+            <h2 id="products-title" class="h5 fw-bold mb-3">Loans for every goal</h2>
+            <div class="d-flex flex-wrap gap-2">
+              @for (product of products; track product) {
+                <span class="bp-chip">{{ product }} loan</span>
+              }
+            </div>
+            <p class="text-secondary small mt-3 mb-0">
+              Rates, eligibility and documents depend on the product. Guidance is based on the details you share.
+            </p>
+          </section>
+        </div>
+
+        <!-- How it works -->
+        <div class="col-12 col-lg-7">
+          <section class="bp-panel" aria-labelledby="steps-title">
+            <p class="bp-section-title mb-1">How it works</p>
+            <h2 id="steps-title" class="h5 fw-bold mb-3">Four steps to funds</h2>
+            <ol class="list-unstyled d-grid gap-3 mb-0">
+              @for (step of steps; track step.title; let i = $index) {
+                <li class="d-flex gap-3 align-items-start">
+                  <span class="bp-step-number">{{ i + 1 }}</span>
+                  <div>
+                    <div class="fw-semibold">{{ step.title }}</div>
+                    <div class="text-secondary small">{{ step.text }}</div>
+                  </div>
+                </li>
+              }
+            </ol>
+          </section>
+        </div>
+      </div>
+
+      <!-- Achievements -->
+      <section class="bp-panel mb-4" aria-labelledby="achievements-title">
+        <p class="bp-section-title mb-1">Achievements</p>
+        <h2 id="achievements-title" class="h5 fw-bold mb-3">Milestones so far</h2>
+        <ul class="list-unstyled row row-cols-1 row-cols-sm-2 row-cols-lg-4 g-3 mb-0">
+          @for (item of achievements; track item.label) {
+            <li class="col">
+              <div class="d-flex align-items-center gap-3 p-3 rounded-3 border h-100">
+                <span class="bp-achievement-badge" aria-hidden="true">
+                  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12l5 5 9-10"/></svg>
+                </span>
+                <div>
+                  <div class="fw-bold">{{ item.value }}</div>
+                  <div class="small text-secondary">{{ item.label }}</div>
+                </div>
+              </div>
+            </li>
+          }
+        </ul>
+      </section>
+
+      @if (!profile() && session()?.userType !== 'CUSTOMER') {
+        <p class="small text-secondary mb-4">Bank staff tools will appear here.</p>
+      }
+    }
+  </div>
+</main>
+
+@if (session()?.userType === 'CUSTOMER') {
+  <app-assistant />
+}
+
+<app-site-footer />

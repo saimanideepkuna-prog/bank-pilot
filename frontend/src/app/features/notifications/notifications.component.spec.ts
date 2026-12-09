@@ -1,68 +1,71 @@
 import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
-import { Router, provideRouter } from '@angular/router';
+import { provideRouter } from '@angular/router';
 
 import { API_BASE_URL } from '../../core/auth/api-base-url';
-import { AuthService } from '../../core/auth/auth.service';
-import { Notification } from '../../core/loan/loan.models';
+import { ApplicationStatus } from '../../core/loan/loan.models';
+import { AppNotification, NOTIFICATION_POLL_INTERVAL_MS } from '../../core/notification/notification.models';
 import { NotificationsComponent } from './notifications.component';
 
-const mockNotifications: Notification[] = [
-  {
-    notificationId: 'n1',
-    profileId: 'p1',
-    type: 'DOCUMENT_REQUEST',
-    title: 'Document required',
-    message: 'Please upload your address proof to continue your loan application.',
-    applicationId: 'a1',
-    read: false,
-    createdAt: '2026-12-07T11:05:00Z',
-  },
-  {
-    notificationId: 'n2',
-    profileId: 'p1',
-    type: 'STATUS_UPDATE',
-    title: 'Application submitted',
-    message: 'Your loan application has been submitted successfully.',
-    applicationId: 'a1',
-    read: true,
-    createdAt: '2026-12-06T10:00:00Z',
-  },
-  {
-    notificationId: 'n3',
-    profileId: 'p1',
-    type: 'EMI_REMINDER',
-    title: 'EMI payment due',
-    message: 'Your EMI payment of Rs. 26,376 is due on 15th December.',
-    applicationId: null,
-    read: false,
-    createdAt: '2026-12-05T09:00:00Z',
-  },
-];
+const APP_ID = '7c9e6679-7425-40de-944b-e07fc1f90ae7';
+
+const notification = (overrides: Partial<AppNotification> = {}): AppNotification => ({
+  notificationId: 'n1',
+  profileId: 'p1',
+  type: 'DOCUMENT_REQUEST',
+  title: 'Document required',
+  message: 'Please upload your address proof.',
+  applicationId: APP_ID,
+  read: false,
+  createdAt: '2026-12-07T11:05:00Z',
+  ...overrides,
+});
+
+const status: ApplicationStatus = {
+  applicationId: APP_ID,
+  status: 'UNDER_REVIEW',
+  priority: 'NORMAL',
+  documents: [
+    {
+      documentId: 'd1',
+      documentType: 'SALARY_SLIP',
+      validationStatus: 'NEEDS_REVIEW',
+      issues: ['Income on payslip (85000) does not match bank statement credits (62000).'],
+    },
+  ],
+  pendingItems: ['Upload ADDRESS_PROOF'],
+  nextStep: 'Upload the pending document so the officer can proceed.',
+  updatedAt: '2026-12-07T11:00:00Z',
+};
 
 describe('NotificationsComponent', () => {
   let fixture: ComponentFixture<NotificationsComponent>;
-  let component: NotificationsComponent;
-  let http: HttpTestingController;
-  let router: Router;
-  let authService: AuthService;
+  let httpMock: HttpTestingController;
 
   const el = (): HTMLElement => fixture.nativeElement as HTMLElement;
+  const component = (): NotificationsComponent => fixture.componentInstance;
 
-  beforeEach(async () => {
-    sessionStorage.clear();
+  function setSession(profileId: string | null): void {
     sessionStorage.setItem(
       'bankpilot.session',
       JSON.stringify({
         userId: 'u1',
-        userType: 'CUSTOMER',
+        userType: profileId ? 'CUSTOMER' : 'BANK_EMPLOYEE',
         username: 'priya.sharma',
         apiKey: 'bp_key',
-        profileId: 'p1',
+        profileId,
       })
     );
+  }
 
+  function createPage(): void {
+    fixture = TestBed.createComponent(NotificationsComponent);
+    fixture.detectChanges();
+  }
+
+  beforeEach(async () => {
+    sessionStorage.clear();
     await TestBed.configureTestingModule({
       imports: [NotificationsComponent],
       providers: [
@@ -70,379 +73,187 @@ describe('NotificationsComponent', () => {
         provideHttpClient(),
         provideHttpClientTesting(),
         { provide: API_BASE_URL, useValue: '/api/v1' },
+        // Keep the periodic refresh out of these tests; the initial load and on-demand refreshes still run.
+        { provide: NOTIFICATION_POLL_INTERVAL_MS, useValue: 1_000_000_000 },
       ],
     }).compileComponents();
-
-    fixture = TestBed.createComponent(NotificationsComponent);
-    component = fixture.componentInstance;
-    http = TestBed.inject(HttpTestingController);
-    router = TestBed.inject(Router);
-    authService = TestBed.inject(AuthService);
-    spyOn(router, 'navigateByUrl').and.resolveTo(true);
+    httpMock = TestBed.inject(HttpTestingController);
   });
 
   afterEach(() => {
-    http.verify();
+    httpMock.verify();
     sessionStorage.clear();
   });
 
-  it('renders the notifications page with header and footer', () => {
-    fixture.detectChanges();
-    http.expectOne('/api/v1/profiles/p1/notifications').flush(mockNotifications);
-    fixture.detectChanges();
+  describe('for a customer', () => {
+    beforeEach(() => {
+      setSession('p1');
+      createPage();
+      httpMock.expectOne('/api/v1/profiles/p1/notifications').flush([notification()]);
+      fixture.detectChanges();
+    });
 
-    expect(el().querySelector('app-site-header')).toBeTruthy();
-    expect(el().querySelector('app-site-footer')).toBeTruthy();
-    expect(el().querySelector('h1')?.textContent).toContain('Notifications');
+    it('renders the notifications with their type and title', () => {
+      expect(el().textContent).toContain('Document required');
+      expect(el().textContent).toContain('Document request');
+      expect(el().textContent).toContain('Please upload your address proof.');
+    });
+
+    it('shows the unread count and a new badge for unread items', () => {
+      expect(el().textContent).toContain('1 unread');
+      expect(el().querySelector('.badge.bg-primary')?.textContent).toContain('New');
+    });
+
+    it('reloads with unreadOnly when the unread filter is switched on', () => {
+      component().setUnreadOnly(true);
+      httpMock.expectOne('/api/v1/profiles/p1/notifications?unreadOnly=true').flush([]);
+      fixture.detectChanges();
+      expect(el().textContent).toContain('No notifications to show');
+    });
+
+    it('marks a notification as read and updates the list', () => {
+      component().markRead('n1');
+      httpMock.expectOne('/api/v1/notifications/n1/read').flush(notification({ read: true }));
+      fixture.detectChanges();
+
+      expect(component().unreadCount()).toBe(0);
+      expect(el().textContent).not.toContain('1 unread');
+    });
+
+    it('shows an error when marking as read fails', () => {
+      component().markRead('n1');
+      httpMock.expectOne('/api/v1/notifications/n1/read').flush(
+        { code: 'NOT_FOUND', message: 'Notification not found' },
+        { status: 404, statusText: 'Not Found' }
+      );
+      fixture.detectChanges();
+
+      expect(el().textContent).toContain('Notification not found');
+    });
+
+    it('tracks the application linked to a notification and shows documents and pending items', () => {
+      component().trackApplication(APP_ID);
+      httpMock.expectOne(`/api/v1/loan-applications/${APP_ID}/status`).flush(status);
+      fixture.detectChanges();
+
+      expect(el().textContent).toContain('Under review');
+      expect(el().textContent).toContain('Upload ADDRESS_PROOF');
+      expect(el().textContent).toContain('Salary slip');
+      expect(el().textContent).toContain('Needs review');
+      expect(el().textContent).toContain('does not match bank statement credits');
+    });
+
+    it('checks the status of an application ID entered in the form', () => {
+      component().trackForm.setValue({ applicationId: APP_ID });
+      component().onTrackSubmit();
+      httpMock.expectOne(`/api/v1/loan-applications/${APP_ID}/status`).flush(status);
+    });
+
+    it('does not call the API for an invalid application ID', () => {
+      component().trackForm.setValue({ applicationId: 'not-a-uuid' });
+      component().onTrackSubmit();
+      fixture.detectChanges();
+
+      expect(el().textContent).toContain('Enter a valid application ID.');
+    });
+
+    it('shows an error when the status cannot be loaded', () => {
+      component().trackApplication(APP_ID);
+      httpMock.expectOne(`/api/v1/loan-applications/${APP_ID}/status`).flush(
+        { code: 'NOT_FOUND', message: 'Application not found' },
+        { status: 404, statusText: 'Not Found' }
+      );
+      fixture.detectChanges();
+
+      expect(el().textContent).toContain('Application not found');
+    });
+
+    it('asks the customer to track an application before flagging urgency', () => {
+      component().onPrioritySubmit();
+      fixture.detectChanges();
+
+      expect(el().textContent).toContain('Track an application first.');
+      expect(el().textContent).toContain('Track an application above to flag it as urgent.');
+    });
+
+    it('flags the tracked application as urgent and shows alternative options', () => {
+      component().trackApplication(APP_ID);
+      httpMock.expectOne(`/api/v1/loan-applications/${APP_ID}/status`).flush(status);
+
+      component().priorityForm.setValue({
+        priority: 'URGENT',
+        reason: 'Medical emergency',
+        deadline: '2099-12-15',
+      });
+      component().onPrioritySubmit();
+
+      const req = httpMock.expectOne(`/api/v1/loan-applications/${APP_ID}/priority`);
+      expect(req.request.body).toEqual({ priority: 'URGENT', reason: 'Medical emergency', deadline: '2099-12-15' });
+      req.flush({
+        applicationId: APP_ID,
+        priority: 'URGENT',
+        deadline: '2099-12-15',
+        alternativeSuggestions: ['Overdraft facility up to 50000'],
+      });
+      // The status is refreshed after a successful priority change.
+      httpMock.expectOne(`/api/v1/loan-applications/${APP_ID}/status`).flush({ ...status, priority: 'URGENT' });
+      httpMock.expectOne('/api/v1/profiles/p1/notifications').flush([notification()]);
+      fixture.detectChanges();
+
+      expect(el().textContent).toContain('Priority set to urgent.');
+      expect(el().textContent).toContain('Overdraft facility up to 50000');
+    });
+
+    it('does not send a priority change with a deadline in the past', () => {
+      component().trackApplication(APP_ID);
+      httpMock.expectOne(`/api/v1/loan-applications/${APP_ID}/status`).flush(status);
+
+      component().priorityForm.setValue({ priority: 'URGENT', reason: '', deadline: '2000-01-01' });
+      component().onPrioritySubmit();
+      fixture.detectChanges();
+
+      expect(component().priorityForm.controls.deadline.errors?.['pastDate']).toBeTruthy();
+      expect(el().textContent).toContain('The deadline must be today or a later date.');
+    });
+
+    it('shows an error when the priority change is rejected', () => {
+      component().trackApplication(APP_ID);
+      httpMock.expectOne(`/api/v1/loan-applications/${APP_ID}/status`).flush(status);
+
+      component().priorityForm.setValue({ priority: 'URGENT', reason: '', deadline: '' });
+      component().onPrioritySubmit();
+      httpMock.expectOne(`/api/v1/loan-applications/${APP_ID}/priority`).flush(
+        { code: 'BAD_REQUEST', message: 'deadline must be a future date' },
+        { status: 400, statusText: 'Bad Request' }
+      );
+      fixture.detectChanges();
+
+      expect(el().textContent).toContain('deadline must be a future date');
+    });
   });
 
-  it('loads notifications on init', () => {
-    fixture.detectChanges();
+  describe('when the list cannot be loaded', () => {
+    it('shows a friendly error message', () => {
+      setSession('p1');
+      createPage();
+      httpMock.expectOne('/api/v1/profiles/p1/notifications').flush(
+        {},
+        { status: 500, statusText: 'Server Error' }
+      );
+      fixture.detectChanges();
 
-    const req = http.expectOne('/api/v1/profiles/p1/notifications');
-    expect(req.request.method).toBe('GET');
-    expect(req.request.params.get('unreadOnly')).toBeNull();
-
-    req.flush(mockNotifications);
-    fixture.detectChanges();
-
-    expect(component.notifications()).toEqual(mockNotifications);
-    expect(component.loading()).toBeFalse();
+      expect(el().textContent).toContain('We could not load your notifications. Please try again.');
+    });
   });
 
-  it('displays loading state while fetching notifications', () => {
-    fixture.detectChanges();
-
-    expect(component.loading()).toBeTrue();
-    expect(el().textContent).toContain('Loading your notifications');
-
-    http.expectOne('/api/v1/profiles/p1/notifications').flush(mockNotifications);
-  });
-
-  it('displays all notifications by default', () => {
-    fixture.detectChanges();
-    http.expectOne('/api/v1/profiles/p1/notifications').flush(mockNotifications);
-    fixture.detectChanges();
-
-    expect(component.filteredNotifications().length).toBe(3);
-    expect(el().textContent).toContain('Document required');
-    expect(el().textContent).toContain('Application submitted');
-    expect(el().textContent).toContain('EMI payment due');
-  });
-
-  it('shows unread count', () => {
-    fixture.detectChanges();
-    http.expectOne('/api/v1/profiles/p1/notifications').flush(mockNotifications);
-    fixture.detectChanges();
-
-    expect(component.unreadCount()).toBe(2);
-    expect(el().textContent).toContain('Unread (2)');
-  });
-
-  it('filters to show only unread notifications', () => {
-    fixture.detectChanges();
-    http.expectOne('/api/v1/profiles/p1/notifications').flush(mockNotifications);
-    fixture.detectChanges();
-
-    const unreadButton = Array.from(el().querySelectorAll('button')).find((b) =>
-      b.textContent?.includes('Unread')
-    ) as HTMLButtonElement;
-
-    unreadButton.click();
-    fixture.detectChanges();
-
-    expect(component.showUnreadOnly()).toBeTrue();
-    expect(component.filteredNotifications().length).toBe(2);
-    expect(el().textContent).toContain('Document required');
-    expect(el().textContent).not.toContain('Application submitted');
-  });
-
-  it('switches back to show all notifications', () => {
-    fixture.detectChanges();
-    http.expectOne('/api/v1/profiles/p1/notifications').flush(mockNotifications);
-    fixture.detectChanges();
-
-    component.showUnread();
-    fixture.detectChanges();
-    expect(component.filteredNotifications().length).toBe(2);
-
-    const allButton = Array.from(el().querySelectorAll('button')).find((b) =>
-      b.textContent?.includes('All')
-    ) as HTMLButtonElement;
-
-    allButton.click();
-    fixture.detectChanges();
-
-    expect(component.showUnreadOnly()).toBeFalse();
-    expect(component.filteredNotifications().length).toBe(3);
-  });
-
-  it('marks a notification as read when clicked', () => {
-    fixture.detectChanges();
-    http.expectOne('/api/v1/profiles/p1/notifications').flush(mockNotifications);
-    fixture.detectChanges();
-
-    const notificationItem = el().querySelectorAll('.list-group-item')[0] as HTMLElement;
-    notificationItem.click();
-    fixture.detectChanges();
-
-    const req = http.expectOne('/api/v1/notifications/n1/read');
-    expect(req.request.method).toBe('PUT');
-
-    const updated = { ...mockNotifications[0], read: true };
-    req.flush(updated);
-    fixture.detectChanges();
-
-    expect(component.notifications()[0].read).toBeTrue();
-    expect(component.unreadCount()).toBe(1);
-  });
-
-  it('marks a notification as read via button', () => {
-    fixture.detectChanges();
-    http.expectOne('/api/v1/profiles/p1/notifications').flush(mockNotifications);
-    fixture.detectChanges();
-
-    const markReadButton = Array.from(el().querySelectorAll('button')).find((b) =>
-      b.textContent?.includes('Mark as read')
-    ) as HTMLButtonElement;
-
-    markReadButton.click();
-    fixture.detectChanges();
-
-    const req = http.expectOne('/api/v1/notifications/n1/read');
-    const updated = { ...mockNotifications[0], read: true };
-    req.flush(updated);
-    fixture.detectChanges();
-
-    expect(component.unreadCount()).toBe(1);
-  });
-
-  it('marks all notifications as read', () => {
-    fixture.detectChanges();
-    http.expectOne('/api/v1/profiles/p1/notifications').flush(mockNotifications);
-    fixture.detectChanges();
-
-    const markAllButton = Array.from(el().querySelectorAll('button')).find((b) =>
-      b.textContent?.includes('Mark all as read')
-    ) as HTMLButtonElement;
-
-    markAllButton.click();
-    fixture.detectChanges();
-
-    // Expect 2 requests for 2 unread notifications
-    const req1 = http.expectOne('/api/v1/notifications/n1/read');
-    const req2 = http.expectOne('/api/v1/notifications/n3/read');
-
-    req1.flush({ ...mockNotifications[0], read: true });
-    req2.flush({ ...mockNotifications[2], read: true });
-    fixture.detectChanges();
-
-    expect(component.unreadCount()).toBe(0);
-  });
-
-  it('displays notification type icons', () => {
-    fixture.detectChanges();
-    http.expectOne('/api/v1/profiles/p1/notifications').flush(mockNotifications);
-    fixture.detectChanges();
-
-    expect(component.getNotificationIcon('DOCUMENT_REQUEST')).toBe('📄');
-    expect(component.getNotificationIcon('STATUS_UPDATE')).toBe('📢');
-    expect(component.getNotificationIcon('EMI_REMINDER')).toBe('💰');
-  });
-
-  it('displays notification type labels', () => {
-    fixture.detectChanges();
-    http.expectOne('/api/v1/profiles/p1/notifications').flush(mockNotifications);
-    fixture.detectChanges();
-
-    expect(component.getNotificationTypeLabel('DOCUMENT_REQUEST')).toBe('Document Request');
-    expect(component.getNotificationTypeLabel('STATUS_UPDATE')).toBe('Status Update');
-    expect(component.getNotificationTypeLabel('EMI_REMINDER')).toBe('EMI Reminder');
-  });
-
-  it('shows new badge for unread notifications', () => {
-    fixture.detectChanges();
-    http.expectOne('/api/v1/profiles/p1/notifications').flush(mockNotifications);
-    fixture.detectChanges();
-
-    const badges = Array.from(el().querySelectorAll('.badge.bg-primary'));
-    expect(badges.length).toBe(2); // 2 unread notifications
-    expect(badges[0].textContent).toContain('New');
-  });
-
-  it('displays empty state when no notifications', () => {
-    fixture.detectChanges();
-    http.expectOne('/api/v1/profiles/p1/notifications').flush([]);
-    fixture.detectChanges();
-
-    expect(el().textContent).toContain('No notifications');
-    expect(el().textContent).toContain("You don't have any notifications yet");
-  });
-
-  it('displays empty state for unread when all are read', () => {
-    const allRead = mockNotifications.map((n) => ({ ...n, read: true }));
-    fixture.detectChanges();
-    http.expectOne('/api/v1/profiles/p1/notifications').flush(allRead);
-    fixture.detectChanges();
-
-    component.showUnread();
-    fixture.detectChanges();
-
-    expect(el().textContent).toContain('No notifications');
-    expect(el().textContent).toContain("You're all caught up");
-  });
-
-  it('shows application link for notifications with applicationId', () => {
-    fixture.detectChanges();
-    http.expectOne('/api/v1/profiles/p1/notifications').flush(mockNotifications);
-    fixture.detectChanges();
-
-    expect(el().textContent).toContain('View Application');
-  });
-
-  it('formats date as relative time', () => {
-    fixture.detectChanges();
-    http.expectOne('/api/v1/profiles/p1/notifications').flush(mockNotifications);
-    fixture.detectChanges();
-
-    // Test that formatDate returns a non-empty string
-    expect(component.formatDate('2026-12-07T11:05:00Z')).toBeTruthy();
-    expect(component.formatDate('2026-12-07T11:05:00Z').length).toBeGreaterThan(0);
-
-    // Test specific mock notification dates are formatted
-    const formattedDate1 = component.formatDate(mockNotifications[0].createdAt);
-    const formattedDate2 = component.formatDate(mockNotifications[1].createdAt);
-    expect(formattedDate1).toBeTruthy();
-    expect(formattedDate2).toBeTruthy();
-  });
-
-  it('handles error when loading notifications', () => {
-    fixture.detectChanges();
-
-    http
-      .expectOne('/api/v1/profiles/p1/notifications')
-      .flush({ code: 'NOT_FOUND', message: 'Profile not found' }, { status: 404, statusText: 'Not Found' });
-    fixture.detectChanges();
-
-    expect(component.errorMessage()).toContain('Profile not found');
-    expect(component.loading()).toBeFalse();
-    expect(el().textContent).toContain('Could not load notifications');
-  });
-
-  it('handles network failure when loading notifications', () => {
-    fixture.detectChanges();
-
-    http.expectOne('/api/v1/profiles/p1/notifications').error(new ProgressEvent('error'));
-    fixture.detectChanges();
-
-    expect(component.errorMessage()).toContain('Could not reach the server');
-  });
-
-  it('shows retry button after error', () => {
-    fixture.detectChanges();
-    http
-      .expectOne('/api/v1/profiles/p1/notifications')
-      .flush({ code: 'ERROR', message: 'Server error' }, { status: 500, statusText: 'Internal Server Error' });
-    fixture.detectChanges();
-
-    const retryButton = Array.from(el().querySelectorAll('button')).find((b) =>
-      b.textContent?.includes('Try again')
-    ) as HTMLButtonElement;
-
-    expect(retryButton).toBeTruthy();
-
-    retryButton.click();
-    fixture.detectChanges();
-
-    const retryReq = http.expectOne('/api/v1/profiles/p1/notifications');
-    retryReq.flush(mockNotifications);
-    fixture.detectChanges();
-
-    expect(component.errorMessage()).toBeNull();
-    expect(component.notifications().length).toBe(3);
-  });
-
-  it('shows error when no profile found', () => {
-    sessionStorage.clear();
-    const fixture2 = TestBed.createComponent(NotificationsComponent);
-    fixture2.detectChanges();
-
-    expect(fixture2.componentInstance.errorMessage()).toContain('No profile found');
-  });
-
-  it('signs out and navigates to login', () => {
-    fixture.detectChanges();
-    http.expectOne('/api/v1/profiles/p1/notifications').flush(mockNotifications);
-    fixture.detectChanges();
-
-    spyOn(authService, 'logout');
-
-    const signOutButton = Array.from(el().querySelectorAll('button')).find((b) =>
-      b.textContent?.includes('Sign out')
-    ) as HTMLButtonElement;
-
-    signOutButton.click();
-
-    expect(authService.logout).toHaveBeenCalled();
-    expect(router.navigateByUrl).toHaveBeenCalledWith('/login');
-  });
-
-  it('navigates back to home', () => {
-    fixture.detectChanges();
-    http.expectOne('/api/v1/profiles/p1/notifications').flush(mockNotifications);
-    fixture.detectChanges();
-
-    const homeLink = el().querySelector('a[routerLink="/home"]');
-    expect(homeLink).toBeTruthy();
-    expect(homeLink?.textContent).toContain('Back to home');
-  });
-
-  it('does not mark already read notification as read again', () => {
-    fixture.detectChanges();
-    http.expectOne('/api/v1/profiles/p1/notifications').flush(mockNotifications);
-    fixture.detectChanges();
-
-    const readNotification = component.notifications()[1]; // Already read (n2)
-    expect(readNotification.read).toBeTrue();
-
-    // Call markAsRead on already-read notification
-    component.markAsRead(readNotification);
-
-    // No additional expectations - the afterEach will verify no unexpected requests
-  });
-
-  it('stops event propagation when marking as read via button', () => {
-    fixture.detectChanges();
-    http.expectOne('/api/v1/profiles/p1/notifications').flush(mockNotifications);
-    fixture.detectChanges();
-
-    const event = new MouseEvent('click');
-    spyOn(event, 'stopPropagation');
-
-    component.markAsRead(mockNotifications[0], event);
-    fixture.detectChanges();
-
-    expect(event.stopPropagation).toHaveBeenCalled();
-
-    const req = http.expectOne('/api/v1/notifications/n1/read');
-    req.flush({ ...mockNotifications[0], read: true });
-  });
-
-  it('handles error silently when marking notification as read fails', () => {
-    fixture.detectChanges();
-    http.expectOne('/api/v1/profiles/p1/notifications').flush(mockNotifications);
-    fixture.detectChanges();
-
-    spyOn(console, 'error');
-
-    component.markAsRead(mockNotifications[0]);
-
-    http
-      .expectOne('/api/v1/notifications/n1/read')
-      .flush({ code: 'ERROR', message: 'Failed' }, { status: 500, statusText: 'Internal Server Error' });
-
-    expect(console.error).toHaveBeenCalled();
-    // Should not break the UI
-    expect(component.notifications().length).toBe(3);
+  describe('for a bank employee', () => {
+    it('shows the customer-only message and makes no API calls', () => {
+      setSession(null);
+      createPage();
+      fixture.detectChanges();
+
+      expect(el().textContent).toContain('Notifications are available to customer accounts.');
+      httpMock.expectNone(() => true);
+    });
   });
 });

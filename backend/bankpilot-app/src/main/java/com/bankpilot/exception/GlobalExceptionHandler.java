@@ -1,5 +1,6 @@
 package com.bankpilot.exception;
 
+import com.bankpilot.assistant.exception.GroqApiException;
 import com.bankpilot.auth.exception.AuthException;
 import com.bankpilot.booking.exception.BookingException;
 import com.bankpilot.loan.exception.LoanException;
@@ -69,6 +70,13 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
     @ExceptionHandler(ProfileNotFoundException.class)
     public ResponseEntity<ApiError> handleProfileNotFound(ProfileNotFoundException ex) {
         return ResponseEntity.status(HttpStatus.NOT_FOUND).body(new ApiError("NOT_FOUND", ex.getMessage()));
+    }
+
+    @ExceptionHandler(GroqApiException.class)
+    public ResponseEntity<ApiError> handleGroqApiException(GroqApiException ex) {
+        log.error("GROQ API error", ex);
+        return ResponseEntity.status(HttpStatus.BAD_GATEWAY)
+                .body(new ApiError("AI_SERVICE_ERROR", "AI assistant is temporarily unavailable"));
     }
 
     @ExceptionHandler(Exception.class)
