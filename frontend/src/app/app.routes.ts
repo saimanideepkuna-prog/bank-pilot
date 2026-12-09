@@ -6,6 +6,7 @@ import { LoanJourneyComponent } from './features/loan-journey/loan-journey.compo
 import { LoginComponent } from './features/login/login.component';
 import { NotificationsComponent } from './features/notifications/notifications.component';
 import { SignupComponent } from './features/signup/signup.component';
+import { TrackingComponent } from './features/tracking/tracking.component';
 
 export const routes: Routes = [
   { path: 'login', component: LoginComponent, title: 'Sign in | Loan360 AI' },
@@ -13,6 +14,7 @@ export const routes: Routes = [
   { path: 'home', component: HomeComponent, canActivate: [authGuard], title: 'Home | Loan360 AI' },
   { path: 'loan', component: LoanJourneyComponent, canActivate: [authGuard], title: 'Apply for a loan | Loan360 AI' },
   { path: 'notifications', component: NotificationsComponent, canActivate: [authGuard], title: 'Notifications | Loan360 AI' },
+  { path: 'tracking/:applicationId', component: TrackingComponent, canActivate: [authGuard], title: 'Track Application | Loan360 AI' },
   { path: '', pathMatch: 'full', redirectTo: 'login' },
   { path: '**', redirectTo: 'login' },
 ];

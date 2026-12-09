@@ -60,4 +60,12 @@ export class LoanApiService {
   markNotificationRead(notificationId: string): Observable<Notification> {
     return this.http.put<Notification>(`${this.baseUrl}/notifications/${notificationId}/read`, {});
   }
+
+  /**
+   * Calls POST /loan-applications/{applicationId}/submit.
+   * Submits a DRAFT application for bank review. Returns 409 if documents are missing or the application is not in DRAFT status.
+   */
+  submitApplication(applicationId: string): Observable<LoanApplication> {
+    return this.http.post<LoanApplication>(`${this.baseUrl}/loan-applications/${applicationId}/submit`, {});
+  }
 }

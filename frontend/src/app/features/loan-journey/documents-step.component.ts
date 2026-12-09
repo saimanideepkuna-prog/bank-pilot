@@ -1,5 +1,5 @@
 import { DatePipe } from '@angular/common';
-import { Component, ElementRef, OnInit, computed, inject, signal, viewChild } from '@angular/core';
+import { Component, ElementRef, OnDestroy, OnInit, computed, inject, signal, viewChild } from '@angular/core';
 import { FormControl, ReactiveFormsModule, Validators } from '@angular/forms';
 
 import { LoanApiService } from '../../core/loan/loan-api.service';
@@ -120,7 +120,12 @@ export const MAX_UPLOAD_BYTES = 10 * 1024 * 1024;
               </ul>
             </div>
           } @else {
-            <div class="alert alert-success" role="status">All required documents are uploaded.</div>
+            <div class="alert alert-success" role="status">
+              <div class="fw-bold mb-1">All required documents are uploaded!</div>
+              @if (autoNavigating()) {
+                <p class="mb-0 mt-2">Proceeding to submission step in 3 seconds...</p>
+              }
+            </div>
           }
           <p class="text-secondary small mb-0">
             Status: <strong>{{ status.status }}</strong> · {{ status.nextStep }}
@@ -133,10 +138,11 @@ export const MAX_UPLOAD_BYTES = 10 * 1024 * 1024;
     }
   `,
 })
-export class DocumentsStepComponent implements OnInit {
+export class DocumentsStepComponent implements OnInit, OnDestroy {
   protected readonly store = inject(LoanJourneyStore);
   private readonly api = inject(LoanApiService);
   private readonly fileInput = viewChild<ElementRef<HTMLInputElement>>('fileInput');
+  private autoNavigateTimeout?: ReturnType<typeof setTimeout>;
 
   readonly documentTypes = DOCUMENT_TYPES;
   readonly documentType = new FormControl<DocumentType>(this.firstPendingType(), {
@@ -147,6 +153,7 @@ export class DocumentsStepComponent implements OnInit {
   readonly fileError = signal<string | null>(null);
   readonly uploading = signal(false);
   readonly errorMessage = signal<string | null>(null);
+  readonly autoNavigating = signal(false);
 
   /** Latest validation status per document type, from the status API. */
   private readonly statusByType = computed(() => {
@@ -160,6 +167,12 @@ export class DocumentsStepComponent implements OnInit {
   ngOnInit(): void {
     if (this.store.application()) {
       this.refreshStatus();
+    }
+  }
+
+  ngOnDestroy(): void {
+    if (this.autoNavigateTimeout) {
+      clearTimeout(this.autoNavigateTimeout);
     }
   }
 
@@ -225,6 +238,14 @@ export class DocumentsStepComponent implements OnInit {
       next: (status) => {
         this.store.status.set(status);
         this.documentType.setValue(this.firstPendingType());
+
+        // Auto-navigate to Submit step (step 5) after 3 seconds if all documents are uploaded
+        if (status.pendingItems.length === 0 && !this.autoNavigating()) {
+          this.autoNavigating.set(true);
+          this.autoNavigateTimeout = setTimeout(() => {
+            this.store.goTo(5);
+          }, 3000);
+        }
       },
       error: (error: unknown) =>
         this.errorMessage.set(apiErrorMessage(error, 'We could not load your document status. Please try again.')),
