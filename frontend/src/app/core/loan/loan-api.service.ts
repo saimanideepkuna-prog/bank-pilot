@@ -11,6 +11,7 @@ import {
   LoanApplication,
   LoanDocument,
   NeedAnalysis,
+  Notification,
   Profile,
 } from './loan.models';
 
@@ -41,5 +42,22 @@ export class LoanApiService {
 
   getStatus(applicationId: string): Observable<ApplicationStatus> {
     return this.http.get<ApplicationStatus>(`${this.baseUrl}/loan-applications/${applicationId}/status`);
+  }
+
+  /**
+   * Calls GET /profiles/{profileId}/notifications.
+   * Returns list of notifications for the customer, newest first.
+   */
+  getNotifications(profileId: string, unreadOnly = false): Observable<Notification[]> {
+    const options = unreadOnly ? { params: { unreadOnly: 'true' } } : {};
+    return this.http.get<Notification[]>(`${this.baseUrl}/profiles/${profileId}/notifications`, options);
+  }
+
+  /**
+   * Calls PUT /notifications/{notificationId}/read.
+   * Marks a notification as read.
+   */
+  markNotificationRead(notificationId: string): Observable<Notification> {
+    return this.http.put<Notification>(`${this.baseUrl}/notifications/${notificationId}/read`, {});
   }
 }
