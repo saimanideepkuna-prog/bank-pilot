@@ -25,7 +25,6 @@ import {
   ApplicationPriorityValue,
   NOTIFICATION_POLL_INTERVAL_MS,
   NOTIFICATION_TYPE_LABELS,
-  NOTIFICATION_TYPES,
   NotificationType,
   PriorityResult,
   SetPriorityRequest,
@@ -288,28 +287,27 @@ function notPastDate(control: AbstractControl): ValidationErrors | null {
                   </span>
                 </div>
 
-                <div class="d-flex flex-wrap align-items-center gap-2 mb-3">
-                  <div class="form-check bp-chip-filter mb-0">
-                    <input
-                      id="unread-only"
-                      class="form-check-input"
-                      type="checkbox"
-                      [checked]="unreadOnly()"
-                      (change)="setUnreadOnly($any($event.target).checked)"
-                    />
-                    <label class="form-check-label" for="unread-only">Unread only</label>
-                  </div>
-                  <select
-                    class="form-select form-select-sm w-auto rounded-pill"
-                    aria-label="Filter by type"
-                    [value]="typeFilter()"
-                    (change)="setTypeFilter($any($event.target).value)"
+                <div class="btn-group btn-group-sm mb-3" role="group" aria-label="Show notifications">
+                  <button
+                    type="button"
+                    class="btn"
+                    [class.btn-primary]="!unreadOnly()"
+                    [class.btn-outline-primary]="unreadOnly()"
+                    [attr.aria-pressed]="!unreadOnly()"
+                    (click)="setUnreadOnly(false)"
                   >
-                    <option value="">All types</option>
-                    @for (type of typeOptions; track type) {
-                      <option [value]="type">{{ typeLabels[type] }}</option>
-                    }
-                  </select>
+                    All
+                  </button>
+                  <button
+                    type="button"
+                    class="btn"
+                    [class.btn-primary]="unreadOnly()"
+                    [class.btn-outline-primary]="!unreadOnly()"
+                    [attr.aria-pressed]="unreadOnly()"
+                    (click)="setUnreadOnly(true)"
+                  >
+                    Unread
+                  </button>
                 </div>
 
                 @if (listError()) {
@@ -552,7 +550,6 @@ export class NotificationsComponent {
   private readonly pollIntervalMs = inject(NOTIFICATION_POLL_INTERVAL_MS);
 
   readonly profileId = computed(() => this.auth.session()?.profileId ?? null);
-  readonly typeOptions: readonly NotificationType[] = NOTIFICATION_TYPES;
   readonly typeLabels = NOTIFICATION_TYPE_LABELS;
   readonly statusLabels = APPLICATION_STATUS_LABELS;
   readonly documentLabels = DOCUMENT_LABELS;
@@ -561,7 +558,6 @@ export class NotificationsComponent {
   readonly minDeadline = todayIso();
 
   readonly unreadOnly = signal(false);
-  readonly typeFilter = signal<NotificationType | ''>('');
   readonly notifications = signal<AppNotification[]>([]);
   readonly notificationsLoaded = signal(false);
   readonly listError = signal<string | null>(null);
@@ -603,7 +599,7 @@ export class NotificationsComponent {
             return EMPTY;
           }
           return this.api
-            .listNotifications(profileId, { unreadOnly: this.unreadOnly(), type: this.typeFilter() || null })
+            .listNotifications(profileId, { unreadOnly: this.unreadOnly() })
             .pipe(
               catchError((error: unknown) => {
                 this.listError.set(apiErrorMessage(error, 'We could not load your notifications. Please try again.'));
@@ -662,11 +658,6 @@ export class NotificationsComponent {
 
   setUnreadOnly(value: boolean): void {
     this.unreadOnly.set(value);
-    this.notificationRefresh$.next();
-  }
-
-  setTypeFilter(value: string): void {
-    this.typeFilter.set(value as NotificationType | '');
     this.notificationRefresh$.next();
   }
 

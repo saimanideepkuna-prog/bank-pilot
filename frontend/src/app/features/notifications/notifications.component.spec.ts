@@ -111,11 +111,6 @@ describe('NotificationsComponent', () => {
       expect(el().textContent).toContain('No notifications to show');
     });
 
-    it('reloads with the type filter when a type is chosen', () => {
-      component().setTypeFilter('URGENT_ALERT');
-      httpMock.expectOne('/api/v1/profiles/p1/notifications?type=URGENT_ALERT').flush([]);
-    });
-
     it('marks a notification as read and updates the list', () => {
       component().markRead('n1');
       httpMock.expectOne('/api/v1/notifications/n1/read').flush(notification({ read: true }));
