@@ -12,7 +12,12 @@ import { RouterLink } from '@angular/router';
 import { EMPTY, Subject, catchError, filter, interval, merge, of, switchMap } from 'rxjs';
 
 import { AuthService } from '../../core/auth/auth.service';
-import { ApplicationStatus, DOCUMENT_LABELS, VALIDATION_LABELS } from '../../core/loan/loan.models';
+import {
+  ApplicationStatus,
+  ApplicationStatusValue,
+  DOCUMENT_LABELS,
+  VALIDATION_LABELS,
+} from '../../core/loan/loan.models';
 import { LoanApiService } from '../../core/loan/loan-api.service';
 import {
   APPLICATION_STATUS_LABELS,
@@ -31,6 +36,18 @@ import { SiteHeaderComponent } from '../../shared/layout/site-header.component';
 import { apiErrorMessage } from '../loan-journey/api-error-message';
 
 const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+/** Order of the application lifecycle shown in the progress tracker. */
+const PIPELINE: readonly ApplicationStatusValue[] = ['DRAFT', 'SUBMITTED', 'UNDER_REVIEW', 'APPROVED', 'DISBURSED'];
+
+/** Colour accent for each notification type. */
+const TYPE_ACCENTS: Record<NotificationType, string> = {
+  EMI_REMINDER: 'bp-accent-emi',
+  KYC_RENEWAL: 'bp-accent-kyc',
+  DOCUMENT_REQUEST: 'bp-accent-document',
+  STATUS_UPDATE: 'bp-accent-status',
+  URGENT_ALERT: 'bp-accent-urgent',
+};
 
 /** Local calendar date as YYYY-MM-DD, so it compares correctly with the date input value. */
 function todayIso(): string {
@@ -52,36 +69,227 @@ function notPastDate(control: AbstractControl): ValidationErrors | null {
   selector: 'app-notifications',
   standalone: true,
   imports: [DatePipe, ReactiveFormsModule, RouterLink, SiteHeaderComponent, SiteFooterComponent],
+  styles: [
+    `
+      .bp-hero {
+        background: linear-gradient(135deg, var(--bp-primary) 0%, var(--bp-primary-dark) 100%);
+        border-bottom: 4px solid var(--bp-accent);
+        border-radius: 1rem;
+        color: #fff;
+      }
+      .bp-hero .btn-outline-light:hover {
+        color: var(--bp-primary-dark);
+      }
+      .bp-hero .bp-section-title,
+      .bp-hero p {
+        color: rgba(255, 255, 255, 0.9);
+      }
+      .bp-hero h1 {
+        color: #fff;
+      }
+      .bp-stat {
+        background: rgba(255, 255, 255, 0.16);
+        border: 1px solid rgba(255, 255, 255, 0.35);
+        border-radius: 0.75rem;
+        color: #fff;
+        padding: 0.75rem 1rem;
+        min-width: 7rem;
+      }
+      .bp-stat-value {
+        color: #fff;
+        font-size: 1.5rem;
+        font-weight: 700;
+        line-height: 1.1;
+      }
+      .bp-stat-label {
+        color: rgba(255, 255, 255, 0.92);
+        font-size: 0.8rem;
+        font-weight: 600;
+      }
+      .bp-panel {
+        background: #fff;
+        border: 1px solid var(--bp-border);
+        border-radius: 1rem;
+        box-shadow: 0 6px 20px rgba(11, 61, 145, 0.06);
+        height: 100%;
+      }
+      .bp-notif {
+        background: #fff;
+        border: 1px solid var(--bp-border);
+        border-left: 4px solid var(--accent, var(--bp-primary));
+        border-radius: 0.75rem;
+        padding: 1rem;
+        transition: box-shadow 0.15s ease, transform 0.15s ease;
+      }
+      .bp-notif:hover {
+        box-shadow: 0 6px 16px rgba(11, 61, 145, 0.1);
+      }
+      .bp-notif.is-unread {
+        background: #f5f8ff;
+      }
+      .bp-notif-icon {
+        align-items: center;
+        background: color-mix(in srgb, var(--accent) 14%, white);
+        border-radius: 50%;
+        color: var(--accent);
+        display: inline-flex;
+        flex-shrink: 0;
+        height: 2.5rem;
+        justify-content: center;
+        width: 2.5rem;
+      }
+      .bp-accent-emi { --accent: #7c3aed; }
+      .bp-accent-kyc { --accent: #15803d; }
+      .bp-accent-document { --accent: #d97706; }
+      .bp-accent-status { --accent: #0b3d91; }
+      .bp-accent-urgent { --accent: #dc2626; }
+      .bp-empty {
+        color: var(--bp-muted);
+        padding: 2rem 1rem;
+        text-align: center;
+      }
+      .bp-empty-icon {
+        align-items: center;
+        background: var(--bp-page-bg);
+        border-radius: 50%;
+        color: var(--bp-primary);
+        display: inline-flex;
+        height: 3.5rem;
+        justify-content: center;
+        margin-bottom: 0.75rem;
+        width: 3.5rem;
+      }
+      .bp-pipeline {
+        display: flex;
+        gap: 0.25rem;
+        list-style: none;
+        margin: 0 0 1rem;
+        padding: 0;
+      }
+      .bp-pipeline li {
+        flex: 1;
+        text-align: center;
+      }
+      .bp-pipeline-bar {
+        background: var(--bp-border);
+        border-radius: 999px;
+        height: 6px;
+        margin-bottom: 0.35rem;
+      }
+      .bp-pipeline li.is-done .bp-pipeline-bar,
+      .bp-pipeline li.is-current .bp-pipeline-bar {
+        background: var(--bp-primary);
+      }
+      .bp-pipeline li.is-current .bp-pipeline-bar {
+        background: var(--bp-accent);
+      }
+      .bp-pipeline-label {
+        color: var(--bp-muted);
+        font-size: 0.72rem;
+        line-height: 1.2;
+      }
+      .bp-pipeline li.is-current .bp-pipeline-label {
+        color: var(--bp-text);
+        font-weight: 700;
+      }
+      .bp-doc {
+        background: #fff;
+        border: 1px solid var(--bp-border);
+        border-left: 4px solid #94a3b8;
+        border-radius: 0.75rem;
+        padding: 0.75rem 1rem;
+      }
+      .bp-doc-valid { border-left-color: #15803d; }
+      .bp-doc-needs-review { border-left-color: #d97706; }
+      .bp-doc-invalid { border-left-color: #dc2626; }
+      .bp-section-title {
+        color: var(--bp-primary-dark);
+        font-size: 0.8rem;
+        font-weight: 700;
+        letter-spacing: 0.06em;
+        text-transform: uppercase;
+      }
+      .bp-live-dot {
+        background: #15803d;
+        border-radius: 50%;
+        box-shadow: 0 0 0 0 rgba(21, 128, 61, 0.6);
+        display: inline-block;
+        height: 0.5rem;
+        width: 0.5rem;
+        animation: bp-pulse 1.8s infinite;
+      }
+      @keyframes bp-pulse {
+        0% { box-shadow: 0 0 0 0 rgba(21, 128, 61, 0.55); }
+        70% { box-shadow: 0 0 0 7px rgba(21, 128, 61, 0); }
+        100% { box-shadow: 0 0 0 0 rgba(21, 128, 61, 0); }
+      }
+      @media (prefers-reduced-motion: reduce) {
+        .bp-live-dot { animation: none; }
+        .bp-notif { transition: none; }
+      }
+      .bp-chip-filter {
+        background: var(--bp-page-bg);
+        border: 1px solid var(--bp-border);
+        border-radius: 999px;
+        padding: 0.35rem 0.85rem;
+      }
+    `,
+  ],
   template: `
     <app-site-header />
 
     <main class="bp-main">
       <div class="container">
-        <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
-          <h1 class="h3 fw-bold mb-0">Notifications and status</h1>
-          <a routerLink="/home" class="btn btn-outline-secondary btn-sm">Back to home</a>
-        </div>
+        <section class="bp-hero p-4 p-md-5 mb-4">
+          <div class="d-flex flex-wrap justify-content-between align-items-start gap-3">
+            <div>
+              <p class="bp-section-title mb-1">Customer service</p>
+              <h1 class="h2 fw-bold mb-1">Notifications and status</h1>
+              <p class="mb-0">Alerts, application progress and urgent requests in one place.</p>
+            </div>
+            <a routerLink="/home" class="btn btn-outline-light btn-sm">Back to home</a>
+          </div>
+
+          @if (profileId()) {
+            <div class="d-flex flex-wrap gap-3 mt-4">
+              <div class="bp-stat">
+                <div class="bp-stat-value">{{ notifications().length }}</div>
+                <div class="bp-stat-label">Notifications</div>
+              </div>
+              <div class="bp-stat">
+                <div class="bp-stat-value">{{ unreadCount() }}</div>
+                <div class="bp-stat-label">Unread</div>
+              </div>
+              <div class="bp-stat">
+                <div class="bp-stat-value">{{ status() ? statusLabels[status()!.status] : 'None' }}</div>
+                <div class="bp-stat-label">Tracked application</div>
+              </div>
+            </div>
+          }
+        </section>
 
         @if (!profileId()) {
-          <section class="card bp-card p-4">
-            <p class="mb-0">Notifications are available to customer accounts.</p>
+          <section class="bp-panel p-4 text-center">
+            <p class="mb-0 text-secondary">Notifications are available to customer accounts.</p>
           </section>
         } @else {
           <div class="row g-4">
             <div class="col-lg-7">
-              <section class="card bp-card p-4" aria-labelledby="notifications-heading">
+              <section class="bp-panel p-4" aria-labelledby="notifications-heading">
                 <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
                   <h2 id="notifications-heading" class="h5 fw-bold mb-0">
                     Your notifications
                     @if (unreadCount() > 0) {
-                      <span class="badge bg-warning text-dark ms-1">{{ unreadCount() }} unread</span>
+                      <span class="badge rounded-pill bg-warning text-dark ms-1">{{ unreadCount() }} unread</span>
                     }
                   </h2>
-                  <span class="small text-secondary">Refreshes every few seconds</span>
+                  <span class="small text-secondary d-flex align-items-center gap-1">
+                    <span class="bp-live-dot"></span> Live, refreshes every few seconds
+                  </span>
                 </div>
 
-                <div class="d-flex flex-wrap align-items-center gap-3 mb-3">
-                  <div class="form-check mb-0">
+                <div class="d-flex flex-wrap align-items-center gap-2 mb-3">
+                  <div class="form-check bp-chip-filter mb-0">
                     <input
                       id="unread-only"
                       class="form-check-input"
@@ -92,7 +300,7 @@ function notPastDate(control: AbstractControl): ValidationErrors | null {
                     <label class="form-check-label" for="unread-only">Unread only</label>
                   </div>
                   <select
-                    class="form-select form-select-sm w-auto"
+                    class="form-select form-select-sm w-auto rounded-pill"
                     aria-label="Filter by type"
                     [value]="typeFilter()"
                     (change)="setTypeFilter($any($event.target).value)"
@@ -114,34 +322,45 @@ function notPastDate(control: AbstractControl): ValidationErrors | null {
                 @if (!notificationsLoaded()) {
                   <p class="text-secondary mb-0">Loading notifications...</p>
                 } @else if (notifications().length === 0) {
-                  <p class="text-secondary mb-0">No notifications to show.</p>
+                  <div class="bp-empty">
+                    <span class="bp-empty-icon" aria-hidden="true">
+                      <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 8a6 6 0 0 0-12 0c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.7 21a2 2 0 0 1-3.4 0"/></svg>
+                    </span>
+                    <p class="fw-semibold mb-1">No notifications to show</p>
+                    <p class="small mb-0">New alerts about your loans, documents and EMIs will appear here.</p>
+                  </div>
                 } @else {
-                  <ul class="list-unstyled mb-0">
+                  <ul class="list-unstyled d-grid gap-3 mb-0">
                     @for (item of notifications(); track item.notificationId) {
-                      <li class="bp-list-row py-3">
-                        <div class="d-flex flex-wrap justify-content-between gap-2">
-                          <div class="flex-grow-1">
+                      <li [class]="'bp-notif ' + accentClass(item.type) + (item.read ? '' : ' is-unread')">
+                        <div class="d-flex gap-3">
+                          <span class="bp-notif-icon" aria-hidden="true">
+                            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 8a6 6 0 0 0-12 0c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.7 21a2 2 0 0 1-3.4 0"/></svg>
+                          </span>
+                          <div class="flex-grow-1" style="min-width: 0">
                             <div class="d-flex flex-wrap align-items-center gap-2 mb-1">
+                              <strong>{{ item.title }}</strong>
                               @if (!item.read) {
                                 <span class="badge bg-primary">New</span>
                               }
-                              <span class="badge text-bg-light border">{{ typeLabels[item.type] }}</span>
-                              <strong>{{ item.title }}</strong>
+                              <span class="badge rounded-pill text-bg-light border">{{ typeLabels[item.type] }}</span>
                             </div>
-                            <p class="mb-1">{{ item.message }}</p>
-                            <span class="small text-secondary">{{ item.createdAt | date: 'medium' }}</span>
-                          </div>
-                          <div class="d-flex flex-column gap-2 align-items-stretch">
-                            @if (!item.read) {
-                              <button type="button" class="btn btn-sm btn-outline-primary" (click)="markRead(item.notificationId)">
-                                Mark as read
-                              </button>
-                            }
-                            @if (item.applicationId) {
-                              <button type="button" class="btn btn-sm btn-outline-secondary" (click)="trackApplication(item.applicationId)">
-                                Track application
-                              </button>
-                            }
+                            <p class="mb-2">{{ item.message }}</p>
+                            <div class="d-flex flex-wrap justify-content-between align-items-center gap-2">
+                              <span class="small text-secondary">{{ item.createdAt | date: 'medium' }}</span>
+                              <div class="d-flex flex-wrap gap-2">
+                                @if (!item.read) {
+                                  <button type="button" class="btn btn-sm btn-outline-primary" (click)="markRead(item.notificationId)">
+                                    Mark as read
+                                  </button>
+                                }
+                                @if (item.applicationId) {
+                                  <button type="button" class="btn btn-sm btn-primary" (click)="trackApplication(item.applicationId)">
+                                    Track application
+                                  </button>
+                                }
+                              </div>
+                            </div>
                           </div>
                         </div>
                       </li>
@@ -151,12 +370,12 @@ function notPastDate(control: AbstractControl): ValidationErrors | null {
               </section>
             </div>
 
-            <div class="col-lg-5">
-              <section class="card bp-card p-4 mb-4" aria-labelledby="track-heading">
-                <h2 id="track-heading" class="h5 fw-bold">Track an application</h2>
+            <div class="col-lg-5 d-grid gap-4 align-content-start">
+              <section class="bp-panel p-4" aria-labelledby="track-heading">
+                <h2 id="track-heading" class="h5 fw-bold mb-3">Track an application</h2>
                 <form [formGroup]="trackForm" (ngSubmit)="onTrackSubmit()" novalidate>
-                  <label class="form-label" for="track-id">Application ID</label>
-                  <div class="input-group mb-1">
+                  <label class="form-label small text-secondary" for="track-id">Application ID</label>
+                  <div class="input-group">
                     <input
                       id="track-id"
                       class="form-control"
@@ -167,7 +386,7 @@ function notPastDate(control: AbstractControl): ValidationErrors | null {
                     <button type="submit" class="btn btn-primary">Check status</button>
                   </div>
                   @if (trackForm.controls.applicationId.touched && trackForm.controls.applicationId.invalid) {
-                    <div class="text-danger small">Enter a valid application ID.</div>
+                    <div class="text-danger small mt-1">Enter a valid application ID.</div>
                   }
                 </form>
 
@@ -176,19 +395,33 @@ function notPastDate(control: AbstractControl): ValidationErrors | null {
                 }
 
                 @if (status(); as s) {
-                  <div class="mt-3">
-                    <p class="mb-1">
-                      Status:
-                      <span class="badge bp-badge-type">{{ statusLabels[s.status] }}</span>
+                  <div class="mt-4">
+                    <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+                      <span class="badge bp-badge-type fs-6">{{ statusLabels[s.status] }}</span>
                       @if (s.priority === 'URGENT') {
-                        <span class="badge bg-danger ms-1">Urgent</span>
+                        <span class="badge bg-danger">Urgent</span>
                       }
-                    </p>
-                    <p class="mb-2"><strong>Next step:</strong> {{ s.nextStep }}</p>
+                    </div>
+
+                    @if (currentStepIndex() >= 0) {
+                      <ol class="bp-pipeline" aria-label="Application progress">
+                        @for (step of pipeline; track step; let i = $index) {
+                          <li [class.is-done]="i < currentStepIndex()" [class.is-current]="i === currentStepIndex()">
+                            <div class="bp-pipeline-bar"></div>
+                            <span class="bp-pipeline-label">{{ statusLabels[step] }}</span>
+                          </li>
+                        }
+                      </ol>
+                    }
+
+                    <div class="rounded-3 p-3 mb-3" style="background: var(--bp-page-bg)">
+                      <p class="small text-secondary mb-1">Next step</p>
+                      <p class="mb-0 fw-semibold">{{ s.nextStep }}</p>
+                    </div>
 
                     @if (s.pendingItems.length > 0) {
-                      <p class="fw-semibold mb-1">Pending</p>
-                      <ul class="mb-3">
+                      <p class="bp-section-title mb-2">Pending</p>
+                      <ul class="mb-3 ps-3">
                         @for (pending of s.pendingItems; track pending) {
                           <li>{{ pending }}</li>
                         }
@@ -196,21 +429,22 @@ function notPastDate(control: AbstractControl): ValidationErrors | null {
                     }
 
                     @if (s.documents.length > 0) {
-                      <p class="fw-semibold mb-1">Documents</p>
-                      <ul class="list-unstyled mb-2">
+                      <p class="bp-section-title mb-2">Documents</p>
+                      <ul class="list-unstyled d-grid gap-2 mb-3">
                         @for (doc of s.documents; track doc.documentId) {
-                          <li class="border rounded p-2 mb-2">
+                          <li [class]="'bp-doc ' + docClass(doc.validationStatus)">
                             <div class="d-flex justify-content-between align-items-center gap-2">
                               <strong>{{ documentLabels[doc.documentType] }}</strong>
-                              <span class="badge" [class.bg-success]="doc.validationStatus === 'VALID'"
+                              <span class="badge rounded-pill" [class.bg-success]="doc.validationStatus === 'VALID'"
                                 [class.bg-warning]="doc.validationStatus === 'NEEDS_REVIEW'"
+                                [class.text-dark]="doc.validationStatus === 'NEEDS_REVIEW'"
                                 [class.bg-danger]="doc.validationStatus === 'INVALID'"
-                                [class.text-dark]="doc.validationStatus === 'NEEDS_REVIEW'">
+                                [class.bg-secondary]="doc.validationStatus === 'PENDING'">
                                 {{ validationLabels[doc.validationStatus] }}
                               </span>
                             </div>
                             @if (doc.issues.length > 0) {
-                              <ul class="small text-danger mb-0 mt-1">
+                              <ul class="small text-danger mb-0 mt-2 ps-3">
                                 @for (issue of doc.issues; track issue) {
                                   <li>{{ issue }}</li>
                                 }
@@ -226,50 +460,56 @@ function notPastDate(control: AbstractControl): ValidationErrors | null {
                 }
               </section>
 
-              <section class="card bp-card p-4" aria-labelledby="priority-heading">
-                <h2 id="priority-heading" class="h5 fw-bold">Flag an urgent need</h2>
-                <p class="small text-secondary">
+              <section class="bp-panel p-4" aria-labelledby="priority-heading">
+                <h2 id="priority-heading" class="h5 fw-bold mb-1">Flag an urgent need</h2>
+                <p class="small text-secondary mb-3">
                   Urgent applications get faster alerts and alternative suggestions, such as a pre-approved top-up or an
                   overdraft facility.
                 </p>
 
                 @if (!trackingId()) {
-                  <p class="text-secondary mb-0">Track an application above to flag it as urgent.</p>
+                  <div class="bp-empty py-3">
+                    <p class="small mb-0">Track an application above to flag it as urgent.</p>
+                  </div>
                 } @else {
                   <form [formGroup]="priorityForm" (ngSubmit)="onPrioritySubmit()" novalidate>
-                    <div class="mb-3">
-                      <label class="form-label" for="priority">Priority</label>
-                      <select id="priority" class="form-select" formControlName="priority">
-                        <option value="NORMAL">Normal</option>
-                        <option value="URGENT">Urgent</option>
-                      </select>
+                    <div class="row g-3">
+                      <div class="col-sm-6">
+                        <label class="form-label" for="priority">Priority</label>
+                        <select id="priority" class="form-select" formControlName="priority">
+                          <option value="NORMAL">Normal</option>
+                          <option value="URGENT">Urgent</option>
+                        </select>
+                      </div>
+                      <div class="col-sm-6">
+                        <label class="form-label" for="priority-deadline">Deadline (optional)</label>
+                        <input
+                          id="priority-deadline"
+                          type="date"
+                          class="form-control"
+                          formControlName="deadline"
+                          [min]="minDeadline"
+                        />
+                        @if (priorityForm.controls.deadline.errors?.['pastDate']) {
+                          <div class="text-danger small mt-1">The deadline must be today or a later date.</div>
+                        }
+                      </div>
+                      <div class="col-12">
+                        <label class="form-label" for="priority-reason">Reason (optional)</label>
+                        <input
+                          id="priority-reason"
+                          class="form-control"
+                          formControlName="reason"
+                          maxlength="255"
+                          placeholder="For example, medical emergency"
+                        />
+                      </div>
+                      <div class="col-12">
+                        <button type="submit" class="btn btn-primary" [disabled]="prioritySaving()">
+                          {{ prioritySaving() ? 'Saving...' : 'Save priority' }}
+                        </button>
+                      </div>
                     </div>
-                    <div class="mb-3">
-                      <label class="form-label" for="priority-reason">Reason (optional)</label>
-                      <input
-                        id="priority-reason"
-                        class="form-control"
-                        formControlName="reason"
-                        maxlength="255"
-                        placeholder="For example, medical emergency"
-                      />
-                    </div>
-                    <div class="mb-3">
-                      <label class="form-label" for="priority-deadline">Deadline (optional)</label>
-                      <input
-                        id="priority-deadline"
-                        type="date"
-                        class="form-control"
-                        formControlName="deadline"
-                        [min]="minDeadline"
-                      />
-                      @if (priorityForm.controls.deadline.errors?.['pastDate']) {
-                        <div class="text-danger small">The deadline must be today or a later date.</div>
-                      }
-                    </div>
-                    <button type="submit" class="btn btn-primary" [disabled]="prioritySaving()">
-                      {{ prioritySaving() ? 'Saving...' : 'Save priority' }}
-                    </button>
                   </form>
                 }
 
@@ -285,10 +525,10 @@ function notPastDate(control: AbstractControl): ValidationErrors | null {
                     }
                   </div>
                   @if (result.alternativeSuggestions.length > 0) {
-                    <p class="fw-semibold mt-3 mb-1">Alternative options</p>
-                    <ul class="mb-0">
+                    <p class="bp-section-title mt-3 mb-2">Alternative options</p>
+                    <ul class="mb-0 d-grid gap-2 list-unstyled">
                       @for (suggestion of result.alternativeSuggestions; track suggestion) {
-                        <li>{{ suggestion }}</li>
+                        <li class="rounded-3 p-2 border small" style="background: var(--bp-page-bg)">{{ suggestion }}</li>
                       }
                     </ul>
                   }
@@ -317,6 +557,7 @@ export class NotificationsComponent {
   readonly statusLabels = APPLICATION_STATUS_LABELS;
   readonly documentLabels = DOCUMENT_LABELS;
   readonly validationLabels = VALIDATION_LABELS;
+  readonly pipeline = PIPELINE;
   readonly minDeadline = todayIso();
 
   readonly unreadOnly = signal(false);
@@ -330,6 +571,11 @@ export class NotificationsComponent {
   readonly trackingId = signal<string | null>(null);
   readonly status = signal<ApplicationStatus | null>(null);
   readonly statusError = signal<string | null>(null);
+  /** Position of the tracked application in the lifecycle; -1 when unknown (for example REJECTED). */
+  readonly currentStepIndex = computed(() => {
+    const current = this.status()?.status;
+    return current ? PIPELINE.indexOf(current) : -1;
+  });
 
   readonly trackForm = this.fb.nonNullable.group({
     applicationId: ['', [Validators.required, Validators.pattern(UUID_PATTERN)]],
@@ -395,6 +641,23 @@ export class NotificationsComponent {
         this.status.set(result);
         this.statusError.set(null);
       });
+  }
+
+  accentClass(type: NotificationType): string {
+    return TYPE_ACCENTS[type];
+  }
+
+  docClass(validationStatus: string): string {
+    switch (validationStatus) {
+      case 'VALID':
+        return 'bp-doc-valid';
+      case 'NEEDS_REVIEW':
+        return 'bp-doc-needs-review';
+      case 'INVALID':
+        return 'bp-doc-invalid';
+      default:
+        return '';
+    }
   }
 
   setUnreadOnly(value: boolean): void {

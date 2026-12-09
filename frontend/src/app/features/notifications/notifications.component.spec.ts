@@ -108,7 +108,7 @@ describe('NotificationsComponent', () => {
       component().setUnreadOnly(true);
       httpMock.expectOne('/api/v1/profiles/p1/notifications?unreadOnly=true').flush([]);
       fixture.detectChanges();
-      expect(el().textContent).toContain('No notifications to show.');
+      expect(el().textContent).toContain('No notifications to show');
     });
 
     it('reloads with the type filter when a type is chosen', () => {
