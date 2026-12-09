@@ -105,6 +105,22 @@
     .stepper b { display: block; color: var(--text); font-size: .92rem; }
     .stepper small { font-size: .72rem; }
 
+    /* Arrow Stepper (for booking flow) */
+    .arrow-stepper { display: flex; justify-content: space-between; margin-bottom: 1.25rem; overflow-x: auto; }
+    .arrow-stepper .arrow-tab { flex: 1; position: relative; background: #e9ecef; color: #6c757d; padding: 1rem 1.5rem; text-align: center; cursor: pointer; transition: all 0.3s ease; min-height: 80px; display: flex; flex-direction: column; justify-content: center; border: 2px solid transparent; }
+    .arrow-stepper .arrow-tab:not(:last-child)::after { content: ''; position: absolute; right: -20px; top: 0; width: 0; height: 0; border-top: 40px solid transparent; border-bottom: 40px solid transparent; border-left: 20px solid #e9ecef; z-index: 2; transition: border-left-color 0.3s ease; }
+    .arrow-stepper .arrow-tab:not(:first-child) { margin-left: 20px; }
+    .arrow-stepper .arrow-tab.active { background: var(--primary); color: white; border-color: var(--primary); font-weight: 600; }
+    .arrow-stepper .arrow-tab.active:not(:last-child)::after { border-left-color: var(--primary); }
+    .arrow-stepper .arrow-tab.complete { background: var(--ok); color: white; border-color: var(--ok); }
+    .arrow-stepper .arrow-tab.complete:not(:last-child)::after { border-left-color: var(--ok); }
+    .arrow-stepper .arrow-tab.reachable:not(.active):not(.complete):hover { background: #dee2e6; }
+    .arrow-stepper .arrow-tab.reachable:not(.active):not(.complete):hover:not(:last-child)::after { border-left-color: #dee2e6; }
+    .arrow-stepper .arrow-tab:not(.reachable) { cursor: not-allowed; opacity: 0.6; }
+    .arrow-stepper .arrow-tab__number { font-size: 1.25rem; font-weight: bold; margin-bottom: 0.25rem; }
+    .arrow-stepper .arrow-tab__label { font-size: 0.875rem; font-weight: 600; }
+    .arrow-stepper .arrow-tab__hint { font-size: 0.75rem; opacity: 0.9; font-weight: normal; }
+
     .screen { display: none; } .screen.active { display: block; }
     .file { border: 1px solid var(--border); border-radius: .4rem; background: #fff; display: flex; align-items: center; overflow: hidden; font-size: .9rem; }
     .file span:first-child { background: #e9ecef; padding: .5rem .75rem; border-right: 1px solid var(--border); }
@@ -512,6 +528,103 @@
               </ul>
               <div class="alert ok">All required items are complete. Your application is under review.</div>
               <p class="muted small" style="margin:0">Application ID: <code>98dfe369-8db8-4c95-8527-87fbb18944a0</code> · Updated Dec 9, 2026, 12:56:45 AM</p>
+              <p style="margin:1.5rem 0 0"><a href="#booking-start" data-go="booking-start" class="btn">Book Consultation</a></p>
+            </div>
+          </section>
+
+          <!-- Booking Consultation Journey (4 steps with arrow tabs) -->
+          <section class="screen booking-journey" data-id="booking-start" data-step="1">
+            <div class="toolbar"><h1 class="t" style="margin:0">Book a Consultation</h1><div class="btns"><span class="btn out sm">Back to home</span><span class="btn out sm">Sign out</span></div></div>
+            <div class="arrow-stepper-slot"></div>
+            <div class="card">
+              <h2 class="s">Find a Branch</h2>
+              <p class="muted">Search for bank branches near you by entering your PIN code.</p>
+              <div class="field"><label>PIN Code</label><input class="input" value="560001" readonly><div class="help">6-digit PIN code</div></div>
+              <div class="row">
+                <div class="field"><label>Search Radius (km)</label><input class="input" value="10" readonly></div>
+                <div class="field"><label>Location Type</label><select class="input"><option>All types</option><option>Branch</option><option>ATM</option></select></div>
+              </div>
+              <a href="#booking-branches" data-go="booking-branches" class="btn">Search Branches</a>
+            </div>
+          </section>
+
+          <section class="screen booking-journey" data-id="booking-branches" data-step="1">
+            <div class="toolbar"><h1 class="t" style="margin:0">Book a Consultation</h1><div class="btns"><span class="btn out sm">Back to home</span><span class="btn out sm">Sign out</span></div></div>
+            <div class="arrow-stepper-slot"></div>
+            <div class="card">
+              <h2 class="s">Find a Branch</h2>
+              <p class="muted small">PIN code 560001 · Radius 10 km</p>
+              <h3 class="m">Available Branches</h3>
+              <ul class="list">
+                <li><span><b>Koramangala Branch</b> <span class="muted">· 2.4 km · Mon-Sat 10:00-16:00</span></span><a href="#booking-officers" data-go="booking-officers" class="btn sm">Select</a></li>
+                <li><span><b>Indiranagar Branch</b> <span class="muted">· 4.1 km · Mon-Sat 10:00-16:00</span></span><span class="btn sm out">Select</span></li>
+                <li><span><b>HSR Layout ATM</b> <span class="muted">· 3.2 km · 24/7</span></span><span class="btn sm out">Select</span></li>
+              </ul>
+            </div>
+          </section>
+
+          <section class="screen booking-journey" data-id="booking-officers" data-step="2">
+            <div class="toolbar"><h1 class="t" style="margin:0">Book a Consultation</h1><div class="btns"><span class="btn out sm">Back to home</span><span class="btn out sm">Sign out</span></div></div>
+            <div class="arrow-stepper-slot"></div>
+            <div class="card">
+              <h2 class="s">Select Loan Officer</h2>
+              <p class="muted">Choose a loan officer based on your product interest.</p>
+              <div class="field"><label>Product Category</label><select class="input"><option>-- Select product --</option><option selected>Home Loan</option><option>Vehicle Loan</option><option>Personal Loan</option></select></div>
+              <h3 class="m">Available Officers</h3>
+              <ul class="list">
+                <li><span><b>Rajesh Kumar</b> <span class="muted">· Home Loan specialist · 3 slots available</span></span><a href="#booking-details" data-go="booking-details" class="btn sm">Select</a></li>
+                <li><span><b>Anita Desai</b> <span class="muted">· Home Loan specialist · 5 slots available</span></span><span class="btn sm out">Select</span></li>
+              </ul>
+            </div>
+          </section>
+
+          <section class="screen booking-journey" data-id="booking-details" data-step="3">
+            <div class="toolbar"><h1 class="t" style="margin:0">Book a Consultation</h1><div class="btns"><span class="btn out sm">Back to home</span><span class="btn out sm">Sign out</span></div></div>
+            <div class="arrow-stepper-slot"></div>
+            <div class="card">
+              <h2 class="s">Booking Details</h2>
+              <p class="muted">Officer: <b>Rajesh Kumar</b> at <b>Koramangala Branch</b></p>
+              <div class="field"><label>Select Time Slot</label><select class="input"><option selected>Dec 10, 2026, 10:00 AM</option><option>Dec 10, 2026, 2:00 PM</option><option>Dec 11, 2026, 11:00 AM</option></select></div>
+              <div class="field"><label>Consultation Mode</label><div class="radios"><span><i class="on"></i>Video call</span><span><i></i>Branch visit</span></div></div>
+              <div class="field"><label>Topic (optional)</label><textarea class="input" rows="2" readonly>Discuss home loan options for property purchase</textarea><div class="help">Max 255 characters</div></div>
+              <a href="#booking-error" data-go="booking-error" class="btn" style="margin-right:.5rem">Confirm Booking</a>
+              <span class="small muted">(See error handling, then success)</span>
+            </div>
+          </section>
+
+          <section class="screen booking-journey" data-id="booking-error" data-step="3">
+            <div class="toolbar"><h1 class="t" style="margin:0">Book a Consultation</h1><div class="btns"><span class="btn out sm">Back to home</span><span class="btn out sm">Sign out</span></div></div>
+            <div class="arrow-stepper-slot"></div>
+            <div class="card">
+              <h2 class="s">Booking Details</h2>
+              <div class="alert bad"><b>Slot Unavailable</b><p style="margin:.5rem 0 0">The selected time slot is no longer available. Please choose another slot.</p></div>
+              <p class="muted">Officer: <b>Rajesh Kumar</b> at <b>Koramangala Branch</b></p>
+              <div class="field"><label>Select Time Slot</label><select class="input"><option>Dec 10, 2026, 2:00 PM</option><option>Dec 11, 2026, 11:00 AM</option></select></div>
+              <div class="field"><label>Consultation Mode</label><div class="radios"><span><i class="on"></i>Video call</span><span><i></i>Branch visit</span></div></div>
+              <div class="field"><label>Topic (optional)</label><textarea class="input" rows="2" readonly>Discuss home loan options for property purchase</textarea></div>
+              <a href="#booking-confirmed" data-go="booking-confirmed" class="btn">Confirm Booking</a>
+            </div>
+          </section>
+
+          <section class="screen booking-journey" data-id="booking-confirmed" data-step="4">
+            <div class="toolbar"><h1 class="t" style="margin:0">Book a Consultation</h1><div class="btns"><span class="btn out sm">Back to home</span><span class="btn out sm">Sign out</span></div></div>
+            <div class="arrow-stepper-slot"></div>
+            <div class="card">
+              <h2 class="s">Booking Confirmed</h2>
+              <div class="alert ok"><b>Your consultation is booked!</b><p style="margin:.5rem 0 0">You will receive a confirmation email and SMS.</p></div>
+              <dl class="det">
+                <dt>Booking ID</dt><dd><code>booking-123abc</code></dd>
+                <dt>Status</dt><dd><span class="badge ok">CONFIRMED</span></dd>
+                <dt>Officer</dt><dd>Rajesh Kumar</dd>
+                <dt>Branch</dt><dd>Koramangala Branch</dd>
+                <dt>Date & Time</dt><dd>Dec 10, 2026, 2:00 PM</dd>
+                <dt>Mode</dt><dd>Video call</dd>
+                <dt>Meeting Link</dt><dd><a href="#booking-confirmed" data-noop>https://meet.loan360.ai/abc123</a></dd>
+              </dl>
+              <div class="row" style="flex-wrap:nowrap;gap:.5rem;margin-top:1rem">
+                <a href="#home" data-go="home" class="btn out" style="flex:none">Back to Home</a>
+                <a href="#booking-start" data-go="booking-start" class="btn" style="flex:none">Book Another</a>
+              </div>
             </div>
           </section>
 
@@ -588,6 +701,24 @@
     { id: 'tracking', group: 'Tracking', title: 'Application tracking', act: 'Post-submission',
       text: 'Post-submission tracking view. Shows final status, uploaded documents, and application details. Reached after successful submission.',
       api: ['GET /loan-applications/{applicationId}/status'] },
+    { id: 'booking-start', group: 'Booking', title: 'Step 1 · Search branches', act: 'Book consultation',
+      text: 'Search for branches by PIN code with optional radius and location type filters. The arrow-style tabs show progress through the 4-step booking flow.',
+      api: [] },
+    { id: 'booking-branches', group: 'Booking', title: 'Step 1 · Branch results', act: 'Book consultation',
+      text: 'List of branches sorted by distance. Each branch shows location type, distance, and working hours. User selects one to continue.',
+      api: ['GET /branches?pinCode=560001&radiusKm=10'] },
+    { id: 'booking-officers', group: 'Booking', title: 'Step 2 · Select officer', act: 'Book consultation',
+      text: 'Filter officers by product category. Shows available loan officers with their specializations and number of available slots.',
+      api: ['GET /officers?productCategory=HOME&branchId=BR-001'] },
+    { id: 'booking-details', group: 'Booking', title: 'Step 3 · Booking details', act: 'Book consultation',
+      text: 'Select time slot, consultation mode (video or branch visit), and optional topic. Time slots are pre-fetched from the selected officer.',
+      api: [] },
+    { id: 'booking-error', group: 'Booking', title: 'Step 3 · Slot unavailable', act: 'Book consultation',
+      text: 'Error handling for 409 SLOT_UNAVAILABLE. User must select a different slot. The officer list is refreshed to show current availability.',
+      api: ['POST /bookings → 409 SLOT_UNAVAILABLE', 'GET /officers?productCategory=HOME&branchId=BR-001'] },
+    { id: 'booking-confirmed', group: 'Booking', title: 'Step 4 · Confirmation', act: 'Book consultation',
+      text: 'Booking confirmed. Shows booking ID, status, officer details, slot time, and meeting link (for video) or branch info (for branch visit). Option to book another or return home.',
+      api: ['POST /bookings → 201 CONFIRMED'] },
   ];
 
   const STEPS = [
@@ -597,8 +728,15 @@
     { n: 4, label: 'Documents', hint: 'Upload documents', first: 'documents' },
     { n: 5, label: 'Submit', hint: 'Final submission', first: 'submit-ready' },
   ];
+  const BOOKING_STEPS = [
+    { n: 1, label: 'Find Branch', hint: 'Search by location', first: 'booking-start' },
+    { n: 2, label: 'Select Officer', hint: 'Choose loan officer', first: 'booking-officers' },
+    { n: 3, label: 'Book Slot', hint: 'Pick time and mode', first: 'booking-details' },
+    { n: 4, label: 'Confirmation', hint: 'Booking complete', first: 'booking-confirmed' },
+  ];
   // Steps shown as completed on screens where the journey is further along than the step number alone implies.
   const COMPLETE_STATE = { 'guidance-result': [1, 2], 'apply-created': [1, 2, 3], 'documents-complete': [1, 2, 3, 4], 'submit-ready': [1, 2, 3, 4], 'submit-with-pending': [1, 2, 3, 4], 'submit-error-missing-docs': [1, 2, 3, 4], 'submit-success': [1, 2, 3, 4, 5] };
+  const BOOKING_COMPLETE_STATE = { 'booking-branches': [1], 'booking-officers': [1], 'booking-details': [1, 2], 'booking-error': [1, 2], 'booking-confirmed': [1, 2, 3, 4] };
 
   const byId = Object.fromEntries(SCREENS.map((s, i) => [s.id, i]));
   const sections = Object.fromEntries([...document.querySelectorAll('.screen')].map(el => [el.dataset.id, el]));
@@ -608,12 +746,12 @@
     const s = sections[id];
     const current = Number(s.dataset.step);
     // A step is reachable once the previous one produced its result.
-    const maxReachable = { onboard: 2, guidance: 2, 'guidance-result': 3, apply: 3, 'apply-error': 3, 'apply-created': 4, documents: 4, 'documents-partial': 4, 'documents-complete': 5, 'submit-ready': 5, 'submit-with-pending': 5, 'submit-error-missing-docs': 5, 'submit-success': 5, tracking: 5 }[id];
+    const maxReachable = { onboard: 2, guidance: 2, 'guidance-result': 3, apply: 3, 'apply-error': 3, 'apply-created': 4, documents: 4, 'documents-partial': 4, 'documents-complete': 5, 'submit-ready': 5, 'submit-with-pending': 5, 'submit-error-missing-docs': 5, 'submit-success': 5, tracking: 5, 'booking-start': 2, 'booking-branches': 2, 'booking-officers': 3, 'booking-details': 4, 'booking-error': 4, 'booking-confirmed': 4 }[id];
     return { current, locked: step > maxReachable };
   }
 
   function completed(id, step) {
-    const explicit = COMPLETE_STATE[id];
+    const explicit = COMPLETE_STATE[id] || BOOKING_COMPLETE_STATE[id];
     if (explicit) return explicit.includes(step);
     const current = Number(sections[id].dataset.step);
     return step < current;
@@ -635,6 +773,26 @@
         ol.appendChild(li);
       });
       section.querySelector('.stepper-slot').replaceWith(ol);
+    });
+  }
+
+  function buildArrowSteppers() {
+    document.querySelectorAll('.booking-journey').forEach(section => {
+      const id = section.dataset.id;
+      const container = document.createElement('div');
+      container.className = 'arrow-stepper';
+      BOOKING_STEPS.forEach(step => {
+        const { current, locked } = reached(id, step.n);
+        const div = document.createElement('div');
+        const isCurrent = current === step.n;
+        const isDone = completed(id, step.n);
+        const isReachable = !locked;
+        div.className = ['arrow-tab', isCurrent ? 'active' : '', isDone ? 'complete' : '', isReachable ? 'reachable' : ''].join(' ').trim();
+        div.innerHTML = '<div class="arrow-tab__number">' + step.n + '</div><div class="arrow-tab__label">' + step.label + '</div><div class="arrow-tab__hint">' + step.hint + '</div>';
+        if (isReachable) { div.addEventListener('click', () => show(byId[step.first] !== undefined ? byId[step.first] : index)); }
+        container.appendChild(div);
+      });
+      section.querySelector('.arrow-stepper-slot').replaceWith(container);
     });
   }
 
@@ -685,6 +843,7 @@
   });
 
   buildSteppers();
+  buildArrowSteppers();
   buildToc();
   const start = location.hash.slice(1);
   show(start in byId ? byId[start] : 0, false);
