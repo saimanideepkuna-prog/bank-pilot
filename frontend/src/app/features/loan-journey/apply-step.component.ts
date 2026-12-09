@@ -1,9 +1,11 @@
-import { CurrencyPipe, DatePipe } from '@angular/common';
+import { DatePipe } from '@angular/common';
 import { Component, inject, signal } from '@angular/core';
 import { AbstractControl, FormBuilder, ReactiveFormsModule, ValidationErrors, Validators } from '@angular/forms';
 
 import { LoanApiService } from '../../core/loan/loan-api.service';
 import { CreateLoanApplicationRequest } from '../../core/loan/loan.models';
+import { RupeeInputDirective } from '../../core/loan/rupee-input.directive';
+import { RupeesPipe, formatRupees } from '../../core/loan/rupees';
 import { apiErrorMessage } from './api-error-message';
 import { LoanJourneyStore } from './loan-journey.store';
 import { moneyError, moneyValidator } from './money.validator';
@@ -14,7 +16,7 @@ export const MAX_TENURE_MONTHS = 360;
 @Component({
   selector: 'app-apply-step',
   standalone: true,
-  imports: [ReactiveFormsModule, CurrencyPipe, DatePipe],
+  imports: [ReactiveFormsModule, RupeeInputDirective, RupeesPipe, DatePipe],
   template: `
     @if (store.analysis(); as analysis) {
       <h2 class="h5 fw-bold mb-1">Start your application</h2>
@@ -33,7 +35,7 @@ export const MAX_TENURE_MONTHS = 360;
           <dt class="col-sm-4">Product</dt>
           <dd class="col-sm-8">{{ analysis.suggestedProduct.name }} ({{ app.productId }})</dd>
           <dt class="col-sm-4">Amount</dt>
-          <dd class="col-sm-8">{{ app.requestedAmount | currency: 'INR' : 'symbol' : '1.0-2' }}</dd>
+          <dd class="col-sm-8">{{ app.requestedAmount | rupees: 2 }}</dd>
           <dt class="col-sm-4">Tenure</dt>
           <dd class="col-sm-8">{{ app.tenureMonths }} months</dd>
           @if (app.purpose) {
@@ -51,9 +53,9 @@ export const MAX_TENURE_MONTHS = 360;
               <label for="app-amount" class="form-label">Loan amount</label>
               <input
                 id="app-amount"
-                type="number"
-                inputmode="decimal"
+                type="text"
                 class="form-control"
+                appRupeeInput
                 formControlName="requestedAmount"
                 [class.is-invalid]="amountMessage() !== null"
               />
@@ -134,7 +136,7 @@ export class ApplyStepComponent {
   rangeHint(): string | null {
     const product = this.store.analysis()?.suggestedProduct;
     if (product?.minAmount === undefined || product?.maxAmount === undefined) return null;
-    return `This product offers between ${product.minAmount} and ${product.maxAmount}.`;
+    return `This product offers between ${formatRupees(product.minAmount)} and ${formatRupees(product.maxAmount)}.`;
   }
 
   amountMessage(): string | null {
@@ -194,10 +196,10 @@ export class ApplyStepComponent {
     const value = control.value;
     if (!product || value === null || value === '' || Number.isNaN(Number(value))) return null;
     if (product.minAmount !== undefined && Number(value) < product.minAmount) {
-      return { range: `Amount must be at least ${product.minAmount} for this product.` };
+      return { range: `Amount must be at least ${formatRupees(product.minAmount)} for this product.` };
     }
     if (product.maxAmount !== undefined && Number(value) > product.maxAmount) {
-      return { range: `Amount must be at most ${product.maxAmount} for this product.` };
+      return { range: `Amount must be at most ${formatRupees(product.maxAmount)} for this product.` };
     }
     return null;
   }

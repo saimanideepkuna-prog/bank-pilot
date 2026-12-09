@@ -1,4 +1,3 @@
-import { CurrencyPipe } from '@angular/common';
 import { Component, inject, signal } from '@angular/core';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 
@@ -10,6 +9,8 @@ import {
   Eligibility,
   LOAN_CATEGORY_LABELS,
 } from '../../core/loan/loan.models';
+import { RupeeInputDirective } from '../../core/loan/rupee-input.directive';
+import { RupeesPipe } from '../../core/loan/rupees';
 import { apiErrorMessage } from './api-error-message';
 import { LoanJourneyStore } from './loan-journey.store';
 import { moneyError, moneyValidator } from './money.validator';
@@ -25,7 +26,7 @@ const DEMO_NEED = {
 @Component({
   selector: 'app-guidance-step',
   standalone: true,
-  imports: [ReactiveFormsModule, CurrencyPipe],
+  imports: [ReactiveFormsModule, RupeeInputDirective, RupeesPipe],
   template: `
     <h2 class="h5 fw-bold mb-1">Tell us what you need</h2>
     <p class="text-secondary mb-3">
@@ -61,9 +62,9 @@ const DEMO_NEED = {
           <label for="need-income" class="form-label">Monthly income (optional)</label>
           <input
             id="need-income"
-            type="number"
-            inputmode="decimal"
+            type="text"
             class="form-control"
+            appRupeeInput
             formControlName="monthlyIncome"
             [class.is-invalid]="moneyMessage('monthlyIncome', 'Monthly income') !== null"
           />
@@ -75,9 +76,9 @@ const DEMO_NEED = {
           <label for="need-amount" class="form-label">Amount you need (optional)</label>
           <input
             id="need-amount"
-            type="number"
-            inputmode="decimal"
+            type="text"
             class="form-control"
+            appRupeeInput
             formControlName="requestedAmount"
             [class.is-invalid]="moneyMessage('requestedAmount', 'Requested amount') !== null"
           />
@@ -117,7 +118,7 @@ const DEMO_NEED = {
           <div class="row g-3 my-1">
             <div class="col-6 col-md-3">
               <div class="bp-stat-label">Offer amount</div>
-              <div class="bp-stat">{{ offer.amount | currency: 'INR' : 'symbol' : '1.0-0' }}</div>
+              <div class="bp-stat">{{ offer.amount | rupees }}</div>
             </div>
             <div class="col-6 col-md-3">
               <div class="bp-stat-label">Interest rate</div>
@@ -129,7 +130,7 @@ const DEMO_NEED = {
             </div>
             <div class="col-6 col-md-3">
               <div class="bp-stat-label">Estimated EMI</div>
-              <div class="bp-stat">{{ offer.emi | currency: 'INR' : 'symbol' : '1.0-0' }}</div>
+              <div class="bp-stat">{{ offer.emi | rupees }}</div>
             </div>
           </div>
         }

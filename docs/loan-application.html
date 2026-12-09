@@ -227,8 +227,8 @@
               <p class="muted">Describe your need in your own words. We suggest a loan product, the documents you will need and how likely you are to be eligible.</p>
               <div class="field"><label>Describe your need</label><textarea class="input" rows="3" readonly>I need funds for a home renovation</textarea></div>
               <div class="row">
-                <div class="field"><label>Monthly income (optional)</label><input class="input" value="85000" readonly></div>
-                <div class="field"><label>Amount you need (optional)</label><input class="input" value="800000" readonly></div>
+                <div class="field"><label>Monthly income (optional)</label>                <input class="input" value="Rs. 85,000" readonly></div>
+                                <div class="field"><label>Amount you need (optional)</label><input class="input" value="Rs. 8,00,000" readonly></div>
               </div>
               <div style="display:flex;gap:.5rem;flex-wrap:wrap">
                 <a href="#guidance-result" data-go="guidance-result" class="btn">Get guidance</a>
@@ -242,17 +242,17 @@
             <div class="stepper-slot"></div>
             <div class="card">
               <h2 class="s">Tell us what you need</h2>
-              <p class="muted small">I need funds for a home renovation · income 85,000 · amount 8,00,000</p>
+              <p class="muted small">I need funds for a home renovation · income Rs. 85,000 · amount Rs. 8,00,000</p>
               <div class="box">
                 <h3 class="m" style="margin-top:0;color:var(--muted);text-transform:uppercase;font-size:.78rem">Our suggestion</h3>
                 <div style="display:flex;gap:.5rem;align-items:center;flex-wrap:wrap">
                   <b style="font-size:1.1rem">BankPilot Personal Loan</b><span class="badge light">Personal loan</span><span class="badge ok">Likely eligible</span>
                 </div>
                 <div class="stats">
-                  <div><div class="l">Offer amount</div><div class="v">₹800,000</div></div>
+                  <div><div class="l">Offer amount</div>                  <div class="v">Rs. 8,00,000</div></div>
                   <div><div class="l">Interest rate</div><div class="v">10.5% p.a.</div></div>
                   <div><div class="l">Tenure</div><div class="v">36 months</div></div>
-                  <div><div class="l">Estimated EMI</div><div class="v">₹26,002</div></div>
+                  <div><div class="l">Estimated EMI</div><div class="v">Rs. 26,002</div></div>
                 </div>
                 <h3 class="m">Why this suggestion</h3>
                 <ul>
@@ -274,7 +274,7 @@
               <h2 class="s">Start your application</h2>
               <p class="muted">We pre-filled the details from your guidance for <b>BankPilot Personal Loan</b>. Check them and create your draft application.</p>
               <div class="row">
-                <div class="field"><label>Loan amount</label><input class="input" value="800000" readonly><div class="help">This product offers between 50000 and 2000000.</div></div>
+                <div class="field"><label>Loan amount</label><input class="input" value="Rs. 8,00,000" readonly><div class="help">This product offers between Rs. 50,000 and Rs. 20,00,000.</div></div>
                 <div class="field"><label>Tenure (months)</label><input class="input" value="36" readonly><div class="help">Whole months, from 1 to 360.</div></div>
               </div>
               <div class="field"><label>Purpose (optional)</label><input class="input" value="I need funds for a home renovation" readonly></div>
@@ -290,7 +290,7 @@
               <h2 class="s">Start your application</h2>
               <p class="muted">Example of a validation error: the amount is outside the product range, so nothing is sent to the server.</p>
               <div class="row">
-                <div class="field"><label>Loan amount</label><input class="input bad" value="10" readonly><div class="err">Amount must be at least 50000 for this product.</div></div>
+                <div class="field"><label>Loan amount</label><input class="input bad" value="Rs. 10" readonly><div class="err">Amount must be at least Rs. 50,000 for this product.</div></div>
                 <div class="field"><label>Tenure (months)</label><input class="input bad" value="12.5" readonly><div class="err">Tenure must be a whole number of months.</div></div>
               </div>
               <div class="field"><label>Purpose (optional)</label><input class="input" value="I need funds for a home renovation" readonly></div>
@@ -308,7 +308,7 @@
               <dl class="det">
                 <dt>Application ID</dt><dd><code>98dfe369-8db8-4c95-8527-87fbb18944a0</code></dd>
                 <dt>Product</dt><dd>BankPilot Personal Loan (PL-001)</dd>
-                <dt>Amount</dt><dd>₹800,000</dd>
+                <dt>Amount</dt><dd>Rs. 8,00,000</dd>
                 <dt>Tenure</dt><dd>36 months</dd>
                 <dt>Purpose</dt><dd>I need funds for a home renovation</dd>
                 <dt>Created</dt><dd>Dec 9, 2026, 12:48:30 AM</dd>
@@ -435,7 +435,7 @@
       text: 'Shows the profile created at sign-up, including the customer tier. The API key issued at sign-in is sent as x-api-key on every later call.',
       api: ['GET /profiles/{profileId}'] },
     { id: 'guidance', group: 'Loan journey', title: 'Step 2 · Guidance (form)', act: 'Act 2 · Get guidance',
-      text: 'Priya describes her need. Description is required (max 2000 characters); income and amount are optional positive amounts with at most 2 decimals.',
+      text: 'Priya describes her need. Description is required (max 2000 characters); income and amount are optional whole-rupee amounts, typed as digits only and shown as Rs. 1,00,000.',
       api: [] },
     { id: 'guidance-result', group: 'Loan journey', title: 'Step 2 · Guidance (result)', act: 'Act 2 · Get guidance',
       text: 'Suggested product, eligibility, estimated offer, the reasons and the documents required. The result feeds the next step.',

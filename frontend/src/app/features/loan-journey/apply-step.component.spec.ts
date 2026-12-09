@@ -109,7 +109,7 @@ describe('ApplyStepComponent', () => {
     submit();
 
     http.expectNone('/api/v1/loan-applications');
-    expect(el().textContent).toContain('Amount must be at least 50000 for this product.');
+    expect(el().textContent).toContain('Amount must be at least Rs. 50,000 for this product.');
   });
 
   it('requires a whole-number tenure of at least one month', () => {
