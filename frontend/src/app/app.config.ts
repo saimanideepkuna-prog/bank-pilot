@@ -2,8 +2,8 @@ import { ApplicationConfig, provideZoneChangeDetection } from '@angular/core';
 import { provideHttpClient, withInterceptors } from '@angular/common/http';
 import { provideRouter } from '@angular/router';
 
-import { apiKeyInterceptor } from './core/http/api-key.interceptor';
 import { routes } from './app.routes';
+import { apiKeyInterceptor } from './core/auth/api-key.interceptor';
 
 export const appConfig: ApplicationConfig = {
   providers: [
