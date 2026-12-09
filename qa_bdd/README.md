@@ -4,6 +4,9 @@ This suite uses pytest-bdd to exercise BankPilot through its HTTP API and Angula
 browser interface. It tests the implemented customer, loan, notification, branch,
 officer, booking, feedback, signup, login, and demo-MFA journeys.
 
+Gherkin scenarios live in `features/`; pytest scenario tests and shared fixtures
+live in `steps/`.
+
 ## Requirements
 
 - Python 3.14 or newer
