@@ -1,196 +1,104 @@
-# Implementation Plan: Complete KAN-14 to KAN-17 Testing & Acceptance Criteria
+# Implementation Plan: KAN-8 Backend: Officer Booking and Consultation API (docs/api/04-officer-booking-api.yaml)
 
-**Branch**: `feature/frontend-02-loan-application`  
-**Base Branch**: `frontend-impl-base`  
-**Area**: frontend
+Branch: `feature/KAN-8-officer-booking-api` (from `feature/backend-impl`, which contains KAN-4 to KAN-7). Module: `backend/bankpilot-app` (base package `com.bankpilot`, new capability package `com.bankpilot.booking` with `controller`, `service`, `repository`, `entity`, `dto`, `exception` subpackages). Build and test from `backend/` with `mvn -B verify`.
 
-## Overview
+Sources: requirements brief KAN-8, `docs/api/04-officer-booking-api.yaml` (authoritative), `.claude/rules/*`, existing code (read, see below).
 
-Complete the testing and acceptance criteria validation for the loan journey frontend stories (KAN-14 through KAN-17). All components are implemented but missing test coverage. Current branch coverage is 76.37%, below the 80% requirement.
+Priority of this plan: WORKING, EXECUTABLE APIs first. The user relaxed the quality bar, so the test set is lean: one `@SpringBootTest` + MockMvc integration test per endpoint group (happy path plus key negatives: 400s, 404, 409, 401), plus a few small unit tests (haversine, filtering, seeder, uniqueness constraint). No boundary matrices, no OpenAPI conformance test, no exhaustive coverage work. `mvn -B verify` must still be attempted at the end. NOTE: the JaCoCo gate in `backend/bankpilot-app/pom.xml` (line and branch COVEREDRATIO >= 0.80, `com/bankpilot/config/**` excluded) is bound to `verify` and will fail the build if the new package drags coverage under 80%; the lean tests below are chosen to exercise every service branch that matters, but T10 must report the real number.
 
-## Requirements Summary
+## Repository State (verified by reading the code)
 
-### KAN-14: Onboard - Sign up, sign in, customer profile (Act 1)
-- Sign-up with validation (name, email, phone, username ≥4, password 8-72 bytes)
-- Sign-in with credentials
-- Profile view (name, email, phone, profile type, tier)
-- MFA demo step (client-side)
-- API key in x-api-key header for authenticated calls
-- Error handling: 400 (bad input), 401 (invalid credentials), 409 (username taken)
-- Bank employee without profile sees clear message
+- Scaffolding exists (`backend/pom.xml`, `backend/bankpilot-app/pom.xml`). No scaffolding task.
+- `ApiKeyAuthFilter` is deny-by-default; `/branches`, `/officers`, `/bookings`, `/feedback` are protected with no change. Servlet context path `/api/v1` is already set in `application.yml`; controllers map `/branches` etc. directly.
+- `GlobalExceptionHandler` (`com.bankpilot.exception`) has one `@ExceptionHandler` branch per capability base exception (`AuthException`, `LoanException`, `NotificationException`, each exposing `getStatus()`, `getCode()`, message) producing `ApiError{code,message}`. It also already maps `ProfileNotFoundException` to 404 NOT_FOUND, `MethodArgumentNotValidException` to 400 BAD_REQUEST (first message, sorted), unreadable body to 400 "Malformed request body", and `TypeMismatchException` to 400 "<param> is invalid" (covers bad `locationType`, `productCategory`, non-numeric `latitude`). Add a `BookingException` branch the same way.
+- `ProfileService.getProfile(UUID)` throws `ProfileNotFoundException` (already mapped to 404). `ApplicationNotFoundException` (`loan.exception`, 404 NOT_FOUND "Application not found") and `LoanApplicationRepository extends JpaRepository<LoanApplication, UUID>` exist; reuse both for `applicationId` validation (`existsById`). Do not create duplicates.
+- `LoanProductSeeder` is the seeding pattern: `@Component implements ApplicationRunner`, `@Transactional run(...)`, `if (repository.count() > 0) return;`, then `saveAll(...)` with private static factory helpers. Mirror it.
+- Notification package (KAN-7) is the layout example: abstract `XxxException extends RuntimeException` holding `HttpStatus` + `code`, small concrete subclasses, `*Service` interface + `*ServiceImpl`, DTO records, controllers with `@Tag`/`@Operation`/`@ApiResponse` (using `OpenApiConfig.API_KEY_SCHEME` and `ApiError`), `GenerationType.UUID` for UUID ids. Accepted cross-capability dependency direction (as in KAN-7): booking -> profile and booking -> loan, never the reverse.
+- Tests: `ContractStubController` (test-only, `src/test/java/com/bankpilot/auth/security/`) is a `@TestComponent @RestController` still stubbing exactly the four contract 04 paths (`GET /branches`, `GET /officers`, `POST /bookings`, `POST /feedback`). `ContractEndpointsEnforcementTest` does `@Import(ContractStubController.class)` and has `realProfileEndpoints()`, `realLoanEndpoints()`, `realNotificationEndpoints()`, `realEndpoints()` and `stubbedEndpoints()`; three stub-only test methods assert 2xx (`validCustomerKeyIsAccepted`, `validEmployeeKeyHasSameAccess`, `replacedKeyReturns401`). `src/test/resources/application.properties` already pins the status-progression job to huge delays. No other file references the stub.
+- Shared in-memory H2 (`jdbc:h2:mem:bankpilot;DB_CLOSE_DELAY=-1`) and Spring context caching mean test data (seeded slots, bookings) can leak between integration test classes. Tests must pick distinct officers or slots per test and never assume a clean booking table.
 
-### KAN-15: Get Guidance - Describe need, see suggested loan (Act 2)
-- Input: need description (required, ≤2000 chars), optional monthly income and amount
-- Output: suggested product, required documents, eligibility, estimated offer, reasons
-- Loading state during request
-- Form validation (empty description, non-positive numbers blocked)
-- Error handling: 400 (server validation), network failures
-- Not-eligible result shown clearly with reasons
-- Product carries forward to next step
+## Findings That Change The Design
 
-### KAN-16: Apply - Create draft loan application (Act 3)
-- Pre-filled from guidance: product, amount, tenure, purpose
-- Amount validation: positive, within product min/max range
-- Tenure: whole positive number of months
-- Purpose: optional, ≤255 chars
-- Result: DRAFT application with ID and required documents
-- Error handling: 400 (validation), 404 (profile/product not found)
-- Double-click protection
+1. Stub collision. As soon as any real `/branches`, `/officers`, `/bookings` or `/feedback` controller exists, the imported `ContractStubController` registers the same mappings and Spring fails context startup with "Ambiguous mapping". The stub must go before the first controller lands (T1). Removal is safe immediately: the stubbed paths simply return 404 until implemented, and the remaining enforcement tests only assert 401 vs "not 401", so they keep passing.
+2. After removal, the enforcement test keeps its value: add a `realBookingEndpoints()` source (the four paths) to `realEndpoints()`, delete `stubbedEndpoints()` and the three stub-only 2xx tests (their intent, "valid key is accepted / replaced key rejected", is already covered by `realEndpointAcceptsCustomerKey`, `realEndpointGivesEmployeeSameAccess`, `realEndpointRejectsReplacedKey`), and make `contractEndpoints()` return `realEndpoints()`. With real controllers, no-body `POST` returns 400/415 and `GET /branches` without params returns 400; all are "not 401".
+3. Race safety. A unique constraint on `bookings(officer_id, slot_start)` is the source of truth. The service pre-checks availability (for a clean 409 in the common case) and calls `saveAndFlush` inside a `try`/`catch (DataIntegrityViolationException)` that rethrows `SlotUnavailableException`, so a concurrent loser also gets `SLOT_UNAVAILABLE` (409) instead of the generic 500/409 path (`handleUnexpected` / optimistic lock). The catch is a translation to a domain exception, not response shaping, so it fits the "no ad hoc try/catch to shape errors" rule. The exception propagates, so the rolled-back transaction is fine.
+4. Slots are persisted rows (`OfficerSlot(officerId, slotStart)`), generated by the seeder relative to the current date, starting TOMORROW (UTC) for the next 7 days, hourly 10:00 to 16:00 inclusive (7 slots per day, 49 per officer). Starting tomorrow means a freshly seeded slot is never in the past, so the "past slot -> 400" rule cannot hit seeded data. In-memory H2 is recreated on every start, so slots cannot go stale. "Available" = slot row exists AND slotStart is after now AND no CONFIRMED booking for (officerId, slotStart). Put the availability query on `OfficerSlotRepository` (JPQL `NOT EXISTS` on bookings) so both the officers endpoint and the booking service use one definition.
+5. Enum naming: define booking-local enums (`LocationType`, `ProductCategory`, `OfficerRole`, `BookingMode`, `BookingStatus`, `FeedbackTargetType`) in `booking.entity` rather than importing `LoanCategory` (same five values but different capability and name). Persist with `@Enumerated(EnumType.STRING)`.
+6. Booking id and feedback id use `GenerationType.UUID` (contract says uuid; the `IDENTITY` default in the rules does not apply). Branch and officer ids are seeded strings (`BR-001`, `OFF-101`). `slotStart` and `createdAt` are `Instant` (JSON ISO-8601 with `Z`).
 
-### KAN-17: Documents - Upload documents, see validation (Act 4)
-- Lists required documents with state: not uploaded or validation status
-- Upload with documentType and file (multipart form data)
-- File validation: required, ≤10 MB
-- Status refresh after each upload: pending, valid, invalid, needs review
-- Shows issues for flagged documents, pending items
-- Error handling: 400 (bad request), 404 (application not found), 413 (file too large)
-- Disabled button while request runs
+## Decided Assumptions (from the brief; document in code Javadoc and PR "Known Limitations")
 
-## Tasks
+- `GET /branches`: valid when `pinCode` is non-blank OR both `latitude` and `longitude` are present; otherwise 400 BAD_REQUEST "Provide pinCode or latitude and longitude". If lat/lon are supplied they win over `pinCode`. Only one of lat/lon, latitude outside [-90, 90], longitude outside [-180, 180] (also reject NaN/Infinity), or `radiusKm <= 0` is 400 BAD_REQUEST (message of the form "latitude and longitude must both be provided", "latitude must be between -90 and 90", "radiusKm must be greater than 0"). Check order: lat/lon pair completeness, ranges, radius, then the "provide pinCode or ..." rule.
+- pinCode origin: centroid (mean latitude/longitude) of all seeded locations with that exact pinCode; if none, fall back to locations whose pinCode starts with the first 3 characters of the supplied pinCode (prefix match) and use their centroid; if still none, 200 `[]`. Distance is haversine in km (R = 6371), rounded to 2 decimals (`HALF_UP`); results with distance <= radiusKm are kept; `locationType` filters after distance; sort `distanceKm` ascending, tie-break `branchId`. Empty result is 200 `[]`, never 404.
+- `GET /officers`: `productCategory` and `branchId` are optional and combine with AND. Unknown `branchId` -> 200 `[]`. Order by `officerId`. `availableSlots` ascending, booked and past slots excluded. `branchName` comes from the officer's branch. Invalid `productCategory` value -> 400 "productCategory is invalid" (existing type-mismatch handler).
+- `POST /bookings` validation order: bean validation (400) -> `slotStart` not in the future -> 400 BAD_REQUEST "slotStart must be in the future" -> profile exists (404 via `ProfileService.getProfile`) -> officer exists (404 NOT_FOUND "Officer not found") -> application exists if given (404 via `ApplicationNotFoundException`) -> slot offered by officer and not booked (otherwise 409 SLOT_UNAVAILABLE "Selected slot is already booked") -> save. A slot that is not in the officer's offered slots is also 409 SLOT_UNAVAILABLE. `VIDEO`: `meetingLink` = `https://meet.bankpilot.example.com/xxx-xxxx-xxx` (lowercase letters, `SecureRandom`, in a small injectable `MeetingLinkGenerator` component), `branchId` null. `BRANCH_VISIT`: `branchId` = officer's branch, `meetingLink` null. `status` always `CONFIRMED`; `CANCELLED` and `COMPLETED` exist in the enum only (no endpoint sets them). Ownership/role checks (does the application belong to the profile) are out of scope.
+- `POST /feedback`: validate format (`profileId` UUID, `targetType` enum, `targetId` non-blank max 255, `rating` 1..5, `comment` optional max 1000) plus profile existence (404). No check that the target exists; duplicates allowed. `createdAt` set server side (`Instant.now()` truncated to micros as in the notification entity). Known limitation: Jackson coerces a JSON float such as `4.5` to int 4 by default; not addressed.
+- Messages follow the rules: `"<field> is mandatory"`, `"<field> must <constraint>"`.
 
-### Task 1: Create onboard-step.component.spec.ts [Area: frontend] [Priority: High]
-**Status**: Not Started  
-**Depends on**: None  
-**Files**: `frontend/src/app/features/loan-journey/onboard-step.component.spec.ts`
+## 1. Task Table
 
-Create comprehensive tests for OnboardStepComponent covering:
-- **Positive**: Profile loads successfully, displays all fields, continue button navigates
-- **Negative**: 401 ends session, 404 shows error, network failure shows retry
-- **Edge cases**: Bank employee without profile sees message, loading state, retry after error
-- Target: ≥80% branch coverage for this component
+Priorities: P1 = required for a working API, P2 = lean verification gate, P3 = optional.
 
-### Task 2: Create guidance-step.component.spec.ts [Area: frontend] [Priority: High]
-**Status**: Not Started  
-**Depends on**: None  
-**Files**: `frontend/src/app/features/loan-journey/guidance-step.component.spec.ts`
+| ID | Title | Priority | Depends On | Status |
+|----|-------|----------|------------|--------|
+| T1 | Remove `ContractStubController`; point `ContractEndpointsEnforcementTest` at real endpoints | P1 | none | Not Started (Ready) |
+| T2 | Booking domain model: enums, entities, repositories (incl. unique constraint and availability query) | P1 | none | Not Started (Ready) |
+| T3 | `BookingException` hierarchy plus `GlobalExceptionHandler` branch | P1 | none | Not Started (Ready) |
+| T4 | Idempotent `BookingDataSeeder` (branches, officers, relative-dated slots) | P1 | T2 | Not Started (Blocked, waiting on T2) |
+| T5 | `GET /branches`: haversine search, service, controller, tests | P1 | T2, T3, T4 | Not Started (Blocked, waiting on T2, T3, T4) |
+| T6 | `GET /officers`: listing with filters and available slots, service, controller, tests | P1 | T2, T3, T4 | Not Started (Blocked, waiting on T2, T3, T4) |
+| T7 | `POST /bookings`: race-safe booking, service, controller, tests | P1 | T2, T3, T4 | Not Started (Blocked, waiting on T2, T3, T4) |
+| T8 | `POST /feedback`: service, controller, tests | P1 | T2, T3 | Not Started (Blocked, waiting on T2, T3) |
+| T9 | Postman collection for contract 04 under `docs/postman/` (optional) | P3 | T5, T6, T7, T8 | Not Started (Blocked, waiting on T5, T6, T7, T8) |
+| T10 | Full `mvn -B verify` from `backend/` and JaCoCo gate check | P2 | T1, T5, T6, T7, T8 | Not Started (Blocked, waiting on T1, T5, T6, T7, T8) |
 
-Create comprehensive tests for GuidanceStepComponent covering:
-- **Positive**: Valid submission, result display (product, documents, eligibility, offer, reasons), product carries forward
-- **Negative**: Empty description blocked, non-positive income/amount blocked, 400 error shown
-- **Edge cases**: Not-eligible result, network failure, loading state, edit and resubmit
-- Target: ≥80% branch coverage for this component
+Suggested execution order: T1, T2, T3 (any order, all Ready) -> T4 -> T5, T6, T7, T8 (independent of each other; T8 can start right after T2 and T3) -> T10 -> T9.
 
-### Task 3: Create loan-journey.component.spec.ts [Area: frontend] [Priority: Medium]
-**Status**: Not Started  
-**Depends on**: None  
-**Files**: `frontend/src/app/features/loan-journey/loan-journey.component.spec.ts`
+### Task details
 
-Create tests for LoanJourneyComponent covering:
-- **Positive**: Renders correctly, stepper shows current step, navigation between steps
-- **Negative**: N/A (wrapper component)
-- **Edge cases**: Start over resets journey, sign out navigates away, back to home link
-- Target: ≥80% branch coverage for this component
+**T1 Remove the test stub (module `backend/bankpilot-app`, test sources only).** Delete `src/test/java/com/bankpilot/auth/security/ContractStubController.java`. In `ContractEndpointsEnforcementTest`: remove `@Import(ContractStubController.class)` and its import if unused; replace `stubbedEndpoints()` with `realBookingEndpoints()` (`GET /branches`, `GET /officers`, `POST /bookings`, `POST /feedback`, with a "Contract 04 is served by the real booking controllers" Javadoc); include it in `realEndpoints()`; make `contractEndpoints()` return `realEndpoints()`; delete `validCustomerKeyIsAccepted`, `validEmployeeKeyHasSameAccess`, `replacedKeyReturns401`; update the class-level reasoning comments. Acceptance: test class compiles and passes with no booking controllers present (paths 404 for valid keys, 401 without). Requirement trace: brief "ContractStubController collides" item and "all endpoints need x-api-key (401)".
 
-### Task 4: Create home.component.spec.ts [Area: frontend] [Priority: Medium]
-**Status**: Not Started  
-**Depends on**: None  
-**Files**: `frontend/src/app/features/home/home.component.spec.ts`
+**T2 Domain model.** Package `com.bankpilot.booking.entity`: enums `LocationType` (BRANCH, ATM, PARTNER_OFFICE), `ProductCategory` (HOME, PERSONAL, BUSINESS, VEHICLE, EDUCATION), `OfficerRole` (RELATIONSHIP_MANAGER, LOAN_OFFICER), `BookingMode` (VIDEO, BRANCH_VISIT), `BookingStatus` (CONFIRMED, CANCELLED, COMPLETED), `FeedbackTargetType` (AI_GUIDANCE, CONSULTATION). Entities: `Branch` (id string `branchId`, name, `locationType`, address, pinCode (indexed), latitude, longitude, workingHours, `services` as `@ElementCollection List<String>`), `Officer` (id string `officerId`, name, role, `specializations` as `@ElementCollection Set/List<ProductCategory>` eager or fetched explicitly, `branchId`, email, phone), `OfficerSlot` (generated id, `officerId`, `slotStart` Instant, unique on both columns), `Booking` (UUID id, profileId, officerId, nullable applicationId, mode, slotStart, status, nullable meetingLink, nullable branchId, topic; `@Table` with `@UniqueConstraint(name = "uk_booking_officer_slot", columnNames = {"officerId","slotStart"})`), `Feedback` (UUID id, profileId, targetType, targetId, rating, comment, createdAt). Repositories in `booking.repository`: `BranchRepository` (plus `findByPinCode`, `findByPinCodeStartingWith`), `OfficerRepository` (filter by branchId, order by officerId), `OfficerSlotRepository` (`findAvailable(officerId(s), from)` using `NOT EXISTS` against `Booking` with status CONFIRMED, ordered ascending; `existsByOfficerIdAndSlotStart`), `BookingRepository`, `FeedbackRepository`. Use the `@Column`-quoting conventions already used by `Notification` (for example `is_read`) to avoid H2 reserved-word clashes. Tests: a small `@DataJpaTest` for the unique constraint (saving two bookings with the same officer and slot throws `DataIntegrityViolationException`) and the availability query (booked slot and past slot excluded). Requirement trace: brief item 3 (race-safe), item 2 (booked slots excluded).
 
-Create tests for HomeComponent covering:
-- **Positive**: Renders authenticated landing page, navigation to loan journey works
-- **Negative**: N/A
-- **Edge cases**: Sign out works, displays user info correctly
-- Target: ≥80% branch coverage for this component
+**T3 Exceptions.** Package `com.bankpilot.booking.exception`: abstract `BookingException` (same shape as `NotificationException`), `SlotUnavailableException` (409, `SLOT_UNAVAILABLE`, "Selected slot is already booked"), `OfficerNotFoundException` (404, `NOT_FOUND`, "Officer not found"), `InvalidBookingRequestException` (400, `BAD_REQUEST`, caller-supplied message; used for the branch search rules and past `slotStart`). In `GlobalExceptionHandler` add `@ExceptionHandler(BookingException.class) handleBookingException` identical to the other capability branches (and the import). Extend `GlobalExceptionHandlerTest` with one case per new status (409 SLOT_UNAVAILABLE, 404, 400) using its existing throwing-controller pattern. Requirement trace: brief item 6.
 
-### Task 5: Increase branch coverage in existing specs [Area: frontend] [Priority: High]
-**Status**: Not Started  
-**Depends on**: Task 1, 2, 3, 4  
-**Files**: 
-- `frontend/src/app/features/signup/signup.component.spec.ts`
-- `frontend/src/app/features/login/login.component.spec.ts`
-- `frontend/src/app/features/loan-journey/apply-step.component.spec.ts`
-- `frontend/src/app/features/loan-journey/documents-step.component.spec.ts`
+**T4 Seeder.** `com.bankpilot.booking.service.BookingDataSeeder implements ApplicationRunner`, `@Component`, `@Transactional`, returns immediately when `branchRepository.count() > 0`. Branches (all three `locationType`s, at least two cities so the radius filter is demonstrable): `BR-001` "BankPilot MG Road Branch", 12 MG Road Bengaluru, 560001, 12.9756, 77.6050, "Mon-Sat 10:00-16:00", services Home Loans, Personal Loans, Business Loans; further Bengaluru locations (for example a Koramangala branch 560034, an Indiranagar ATM 560038, a partner office), plus at least one location in another city (for example Mumbai 400001) for the far-away case. Officers: `OFF-101` Rahul Mehta LOAN_OFFICER [HOME, PERSONAL] BR-001, email `rahul.mehta@bankpilot.example.com`, phone `+918012345678`; at least five more so every `ProductCategory` is specialised by someone and both roles appear (`RELATIONSHIP_MANAGER` and `LOAN_OFFICER`), spread across at least two branches. Slots: for each officer, for each of the next 7 UTC days starting tomorrow, hourly 10:00 to 16:00 UTC (`LocalDate.now(ZoneOffset.UTC).plusDays(1..7)`, `Instant`); inject a `Clock` or take "today" from a small overridable method so the seeder is unit-testable. Unit test (`BookingDataSeederTest`, plain Mockito like `LoanProductSeederTest`): seeds when empty, skips when `count() > 0`, covers all location types, categories and roles, and generates only future slots. Requirement trace: brief item 5.
 
-Review coverage report and add missing test cases to reach ≥80% branch coverage:
-- Identify uncovered branches in coverage report
-- Add tests for error paths, edge cases, conditional branches
-- Focus on user type changes in signup, error messages, loading states
-- Target: Overall branch coverage ≥80%
+**T5 `GET /branches`.** `dto.BranchResponse` record (branchId, name, locationType, address, pinCode, latitude, longitude, distanceKm, workingHours, services); `service.GeoDistance` (static haversine helper, plus the 2-decimal rounding); `service.BranchService` interface + `BranchServiceImpl` implementing the decided assumptions above (origin resolution, validation via `InvalidBookingRequestException`, radius, `locationType` filter, sorting, mapping). `controller.BranchController` `@GetMapping("/branches")` with `@RequestParam(required = false) String pinCode`, `Double latitude`, `Double longitude`, `@RequestParam(defaultValue = "10") double radiusKm`, `LocationType locationType`, with `@Tag("Branches")`, `@Operation(operationId = "listBranches")`, `@ApiResponse` 200/400/401. Tests: `GeoDistanceTest` (known distance, zero distance, rounding), `BranchServiceImplTest` (Mockito: pinCode exact vs prefix vs none, coordinates win over pinCode, half-supplied lat/lon, out-of-range, radius <= 0, locationType filter, radius filter, sort order), and one `BranchApiIntegrationTest`-style `@SpringBootTest` + MockMvc test (can be the shared `BranchOfficerApiIntegrationTest` with T6) covering: by pinCode 560001 includes `BR-001` first with `distanceKm` set; by lat/lon; `locationType=ATM` filter; tiny `radiusKm` excludes others; far location excluded at default radius; neither param -> 400 `{"code":"BAD_REQUEST","message":"Provide pinCode or latitude and longitude"}`; invalid `locationType` -> 400; no key -> 401. Requirement trace: brief item 1.
 
-### Task 6: Validate acceptance criteria for KAN-14 [Area: frontend] [Priority: High]
-**Status**: Not Started  
-**Depends on**: Task 1, 5  
-**Files**: Manual verification
+**T6 `GET /officers`.** `dto.OfficerResponse` record (officerId, name, role, specializations, branchId, branchName, email, phone, availableSlots); `service.OfficerService` + `OfficerServiceImpl` (filter by `productCategory` and `branchId`, order by `officerId`, branch name lookup in one `findAllById`/map rather than per-officer queries, slots from the T2 availability query); `controller.OfficerController` `@GetMapping("/officers")` with annotations and `@Tag("Officers")`, `operationId = "listOfficers"`. Tests: `OfficerServiceImplTest` (category filter, branch filter, unknown branch -> empty, mapping of branch name) and integration tests in the shared `BranchOfficerApiIntegrationTest`: no filter returns all seeded officers including `OFF-101` with its seeded fields and non-empty `availableSlots`; `productCategory=BUSINESS` returns only officers specialised in it; `branchId=BR-001` filter; unknown `branchId` -> `[]`; invalid `productCategory` -> 400; no key -> 401. Requirement trace: brief item 2.
 
-Verify each acceptance criterion:
-1. ✓ Sign-up validation (username ≥4, password 8-72 bytes, userType CUSTOMER)
-2. ✓ Invalid input caught on form, 400 message shown
-3. ✓ 409 USERNAME_TAKEN shows clear message
-4. ✓ Sign-in with valid credentials, 401 INVALID_CREDENTIALS shows error
-5. ✓ x-api-key header on all authenticated calls, 401 ends session
-6. ✓ Authenticated pages blocked without session, sign-out clears session
-7. ✓ Bank employee without profile sees clear message
-8. ✓ MFA demo step required before session starts
+**T7 `POST /bookings`.** `dto.CreateBookingRequest` record (`@NotNull profileId`, `@NotBlank` + `@Size(max = 255)` `officerId`, `@NotNull mode`, `@NotNull slotStart`, optional `applicationId`, `@Size(max = 255)` `topic`) and `dto.BookingResponse` record (bookingId, profileId, officerId, applicationId, mode, slotStart, status, meetingLink, branchId, topic); `service.BookingService` + `BookingServiceImpl` (`@Transactional`, validation order and race handling per Finding 3 and the decided assumptions; depends on `ProfileService`, `LoanApplicationRepository`, `OfficerRepository`, `OfficerSlotRepository`, `BookingRepository`, `MeetingLinkGenerator`); `service.MeetingLinkGenerator` component; `controller.BookingController` `@PostMapping("/bookings")` returning 201 (`@ResponseStatus(HttpStatus.CREATED)` or `ResponseEntity`), `@Valid @RequestBody`, annotations (200 not used; 201/400/401/404/409). Tests: `BookingServiceImplTest` (Mockito: VIDEO sets link and null branch, BRANCH_VISIT sets branch and null link, past slot -> 400, unknown officer 404, unknown application 404, slot not offered 409, pre-check taken 409, `DataIntegrityViolationException` on `saveAndFlush` translated to `SlotUnavailableException`) and `BookingApiIntegrationTest` (`@SpringBootTest` + MockMvc): create a profile through the API, read an officer's first slot from `GET /officers`, book VIDEO -> 201 with `status` CONFIRMED and link matching `^https://meet\.bankpilot\.example\.com/[a-z]{3}-[a-z]{4}-[a-z]{3}$`; the same slot disappears from that officer's `availableSlots`; a second booking of the same slot -> 409 `{"code":"SLOT_UNAVAILABLE","message":"Selected slot is already booked"}`; BRANCH_VISIT on a different slot -> 201 with the officer's `branchId` and null `meetingLink`; missing `mode` -> 400; malformed body -> 400; unknown profile -> 404; unknown officer -> 404; past `slotStart` -> 400; no key -> 401. Use slots and officers not used by other test classes (shared H2). Requirement trace: brief item 3.
 
-### Task 7: Validate acceptance criteria for KAN-15 [Area: frontend] [Priority: High]
-**Status**: Not Started  
-**Depends on**: Task 2, 5  
-**Files**: Manual verification
+**T8 `POST /feedback`.** `dto.CreateFeedbackRequest` record (`@NotNull profileId`, `@NotNull targetType`, `@NotBlank` + `@Size(max = 255)` `targetId`, `@NotNull @Min(1) @Max(5)` `rating` as `Integer` with messages "rating is mandatory" / "rating must be between 1 and 5", `@Size(max = 1000) comment`) and `dto.FeedbackResponse` record (feedbackId, profileId, targetType, targetId, rating, comment, createdAt); `service.FeedbackService` + `FeedbackServiceImpl` (`ProfileService.getProfile` for existence, save, map); `controller.FeedbackController` `@PostMapping("/feedback")` 201 with annotations. Tests: `FeedbackServiceImplTest` (maps and saves; unknown profile propagates `ProfileNotFoundException`) and `FeedbackApiIntegrationTest`: 201 for CONSULTATION and AI_GUIDANCE with `rating` 1 and 5 (valid edges), `rating` 0 and 6 -> 400, missing `targetId` -> 400, bad `targetType` -> 400, unknown profile -> 404, no key -> 401. Requirement trace: brief item 4.
 
-Verify each acceptance criterion:
-1. ✓ Need description (required, ≤2000 chars), optional income/amount (positive, rupees)
-2. ✓ Result shows product, documents, eligibility, offer, reasons
-3. ✓ Not-eligible shown clearly with reasons, can edit and reanalyze
-4. ✓ Empty description, non-positive number blocked, 400 message shown
-5. ✓ Loading state, button disabled, network failure shows retry
-6. ✓ Suggested product carries forward to next step
+**T9 Postman collection (optional, cheap).** Add `docs/postman/bankpilot-booking-api.postman_collection.json` modelled on the existing `docs/postman/bankpilot-loan-api.postman_collection.json` (same variable and auth conventions, copy its sign-up/profile bootstrap requests): requests for `GET /branches` (pinCode and lat/lon variants), `GET /officers`, `POST /bookings` (VIDEO and BRANCH_VISIT, with a test script capturing `officerId` and the first `availableSlots` value from the officers response), duplicate booking (expects 409), and `POST /feedback`. Skip this task entirely if it is not trivially quick. Requirement trace: brief "Postman collection ONLY if cheap".
 
-### Task 8: Validate acceptance criteria for KAN-16 [Area: frontend] [Priority: High]
-**Status**: Not Started  
-**Depends on**: Task 5  
-**Files**: Manual verification
+**T10 Final verification.** From `backend/` run `mvn -B verify`. Everything existing must still pass (notably the unchanged `ContractEndpointsEnforcementTest` real-endpoint cases, `LoanProductSeederTest`, KAN-7 integration tests with the seeded booking data present in the shared context). Check the JaCoCo report: line and branch >= 80% (gate in `backend/bankpilot-app/pom.xml`, `config/**` excluded). If the gate fails, add targeted tests for the uncovered branches in the new package (do not weaken assertions or touch unrelated production code); if the gate cannot be satisfied quickly, report the measured numbers rather than claiming success. Also smoke-check that the app starts and `/v3/api-docs` lists the four paths.
 
-Verify each acceptance criterion:
-1. ✓ Pre-filled from guidance: product, amount, tenure, purpose
-2. ✓ Amount validation: positive, within product min/max, shown before submit
-3. ✓ Valid submit creates DRAFT with ID, documents, clear note
-4. ✓ 400 and 404 show messages on form
-5. ✓ Double-click protection, cannot continue without application
+## 2. Dependency Notes
 
-### Task 9: Validate acceptance criteria for KAN-17 [Area: frontend] [Priority: High]
-**Status**: Not Started  
-**Depends on**: Task 5  
-**Files**: Manual verification
+- T1 has no dependency but must precede (or land in the same commit as) the first controller task: the stub and a real controller on the same path produce an "Ambiguous mapping" startup failure for every `@SpringBootTest` that imports it. Doing it first is safe because the enforcement test only asserts 401 vs not-401.
+- T2 before T4: the seeder writes the entities and repositories. T2 before T5 to T8: services and controllers use the entities, repositories, and enums.
+- T3 before T5 to T8: services throw `InvalidBookingRequestException`, `OfficerNotFoundException`, `SlotUnavailableException`; the handler branch must exist for HTTP mapping tests (400/404/409).
+- T4 before T5, T6, T7: their integration tests and manual verification rely on seeded branches, officers and slots (for example `BR-001`, `OFF-101`, available slots). T8 does not need seeded data (a profile created through the API is enough), hence no T4 dependency.
+- T7 depends on existing `ProfileService` (KAN-5) and `LoanApplicationRepository` / `ApplicationNotFoundException` (KAN-6), both already merged; no cross-ticket blocker.
+- T5, T6, T7, T8 are independent of each other and can proceed in parallel. T6 and T7 share the availability query from T2; the booking integration test reads slots from `GET /officers`, so run T6 before executing the T7 integration test (a test can alternatively read slots from `OfficerSlotRepository`, which keeps T7 independent of T6).
+- T9 needs all four endpoints to exist so requests can be validated against a running app. It is not on the critical path.
+- T10 is the final gate; it needs T1 and all four endpoint tasks. T9 does not affect the build and is not a prerequisite.
 
-Verify each acceptance criterion:
-1. ✓ Lists required documents with state
-2. ✓ File validation: required, ≤10 MB, multipart with documentType and file
-3. ✓ Status refreshes after upload: validation status, issues, pending items
-4. ✓ 400, 404, 413 show clear messages, page keeps other uploads
-5. ✓ Upload button disabled while request runs
+## 3. Blocked Tasks
 
-### Task 10: Final validation and commit [Area: frontend] [Priority: High]
-**Status**: Not Started  
-**Depends on**: Task 5, 6, 7, 8, 9  
-**Files**: All test files
+Ready to start now: T1, T2, T3.
 
-Run final validation:
-1. `npm run build` - must pass with no errors
-2. `npx ng test --watch=false --browsers=ChromeHeadless --code-coverage`
-   - All tests pass
-   - Statement coverage ≥80%
-   - Branch coverage ≥80%
-   - Line coverage ≥80%
-3. Commit changes with message: "Complete testing and acceptance criteria for KAN-14 to KAN-17"
+| Task | Blocked by | Unblocked when |
+|------|------------|----------------|
+| T4 | T2 | entities and repositories exist |
+| T5 | T2, T3, T4 | model, exceptions plus handler branch, and seeded data exist |
+| T6 | T2, T3, T4 | same as T5 |
+| T7 | T2, T3, T4 | same as T5 (T1 must also be done so the stub does not collide) |
+| T8 | T2, T3 | model and exceptions exist (T1 must also be done so the stub does not collide) |
+| T9 | T5, T6, T7, T8 | all four endpoints work; optional |
+| T10 | T1, T5, T6, T7, T8 | all code and tests are in place |
 
-## Coverage Target
-
-**Current**: 88.2% statements, **76.37% branches**, 87.5% functions, 90.37% lines  
-**Target**: ≥80% for statements, **branches**, functions, and lines
-
-## Definition of Done
-
-- ✅ All 4 missing test files created with positive, negative, edge cases
-- ✅ Branch coverage ≥80% (currently 76.37%)
-- ✅ All acceptance criteria validated for KAN-14, KAN-15, KAN-16, KAN-17
-- ✅ `npm run build` passes
-- ✅ `npx ng test --watch=false --browsers=ChromeHeadless --code-coverage` passes
-- ✅ Changes committed to `feature/frontend-02-loan-application`
-
-## Notes
-
-- API contracts: `docs/api/05-auth-api.yaml`, `docs/api/01-customer-profile-api.yaml`, `docs/api/02-loan-application-api.yaml`
-- Journey flow: `docs/flow.md` acts 1-4
-- UI reference: `docs/loan-application.html`
-- Bootstrap 5.3 styling conventions
-- Angular 18 with signals, standalone components, @if/@for control flow
+Process rule for all tasks: no task is blocked on an external party (no pending Jira, Confluence, or upstream tickets); everything depends on in-repo work above. Do not start T5 to T8 before T1 is merged into the working branch, or the context will fail to start.
