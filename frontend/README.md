@@ -1,27 +1,36 @@
-# Frontend
+# BankPilot Frontend
 
-This project was generated with [Angular CLI](https://github.com/angular/angular-cli) version 18.2.21.
+Angular 18 web app for BankPilot: login, sign-up (with a demo MFA step), and the customer dashboard.
+It calls the BankPilot backend through the dev-server proxy in `proxy.conf.json`.
 
-## Development server
+## Run it locally
 
-Run `ng serve` for a dev server. Navigate to `http://localhost:4200/`. The application will automatically reload if you change any of the source files.
+All commands below run from the **`frontend` folder**, not the repository root. Running from the root is the usual cause of "cannot find tsconfig" or "angular.json not found" errors.
 
-## Code scaffolding
+```bash
+cd frontend
+npm install        # first time only, or after pulling new changes (node_modules is not in git)
+npm start          # starts the dev server at http://localhost:4200
+```
 
-Run `ng generate component component-name` to generate a new component. You can also use `ng generate directive|pipe|service|class|guard|interface|enum|module`.
+The backend must be running on port 8080 (`http://localhost:8080/api/v1`). See the backend README for how to start it.
 
-## Build
+## Manual test
 
-Run `ng build` to build the project. The build artifacts will be stored in the `dist/` directory.
+1. Open http://localhost:4200 and click **Create an account**.
+2. Fill in the form, then enter the 6-digit code shown on screen.
+3. You should land on the dashboard.
 
-## Running unit tests
+## Tests and build
 
-Run `ng test` to execute the unit tests via [Karma](https://karma-runner.github.io).
+```bash
+npm test                  # unit tests (Karma + Jasmine, headless Chrome)
+npm run build             # production build into dist/
+```
 
-## Running end-to-end tests
+## Known limits (demo)
 
-Run `ng e2e` to execute the end-to-end tests via a platform of your choice. To use this command, you need to first add a package that implements end-to-end testing capabilities.
-
-## Further help
-
-To get more help on the Angular CLI use `ng help` or go check out the [Angular CLI Overview and Command Reference](https://angular.dev/tools/cli) page.
+- The MFA code is shown on screen; nothing is sent by SMS or email.
+- Profile type is stored by the backend only as INDIVIDUAL, so the choice made at sign-up is not persisted yet.
+- Accounts and loans, notifications, and other data are empty for new users until the backend creates them.
+- The backend stores data in memory, so accounts are lost when it restarts.
