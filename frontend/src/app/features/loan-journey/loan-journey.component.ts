@@ -9,8 +9,9 @@ import { DocumentsStepComponent } from './documents-step.component';
 import { GuidanceStepComponent } from './guidance-step.component';
 import { JOURNEY_STEPS, LoanJourneyStore } from './loan-journey.store';
 import { OnboardStepComponent } from './onboard-step.component';
+import { SubmitStepComponent } from './submit-step.component';
 
-/** Step-by-step loan journey: Onboard, Guidance, Apply, Documents (docs/flow.md, acts 1 to 4). */
+/** Step-by-step loan journey: Onboard, Guidance, Apply, Documents, Submit (docs/flow.md, acts 1 to 6). */
 @Component({
   selector: 'app-loan-journey',
   standalone: true,
@@ -22,6 +23,7 @@ import { OnboardStepComponent } from './onboard-step.component';
     GuidanceStepComponent,
     ApplyStepComponent,
     DocumentsStepComponent,
+    SubmitStepComponent,
   ],
   providers: [LoanJourneyStore],
   template: `
@@ -77,6 +79,9 @@ import { OnboardStepComponent } from './onboard-step.component';
             }
             @case (4) {
               <app-documents-step />
+            }
+            @case (5) {
+              <app-submit-step />
             }
           }
 
