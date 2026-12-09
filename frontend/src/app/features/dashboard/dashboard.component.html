@@ -1,0 +1,170 @@
+<app-site-header />
+
+<main class="bp-main">
+  <div class="container">
+    <!-- Greeting and account summary -->
+    <div class="d-flex flex-column flex-md-row justify-content-between align-items-md-center gap-3 mb-4">
+      <div>
+        <h1 class="h3 fw-bold mb-1">{{ greeting() }}</h1>
+        @if (profile(); as p) {
+          <div class="d-flex flex-wrap gap-2 align-items-center">
+            <span class="badge bp-badge-type">{{ profileTypeLabel(p.profileType) }}</span>
+            @if (p.tier === 'PREMIUM') {
+              <span class="badge bp-badge-premium">Premium customer</span>
+            } @else {
+              <span class="badge bp-badge-standard">Standard customer</span>
+            }
+          </div>
+        } @else {
+          <p class="text-secondary mb-0">Signed in as {{ session()?.username }}</p>
+        }
+      </div>
+      <button type="button" class="btn btn-outline-primary align-self-start align-self-md-center" (click)="logout()">
+        Sign out
+      </button>
+    </div>
+
+    @if (loading()) {
+      <div class="text-center py-5">
+        <div class="spinner-border text-primary" role="status"><span class="visually-hidden">Loading your dashboard</span></div>
+      </div>
+    } @else if (loadError() !== null) {
+      <div class="alert alert-danger" role="alert">{{ loadError() }}</div>
+    } @else if (!profile()) {
+      <section class="card bp-card p-4">
+        <h2 class="h5 fw-bold">Bank employee dashboard</h2>
+        <p class="text-secondary mb-0">Staff tools will appear here. Customer services are only available to customers.</p>
+      </section>
+    } @else {
+      <div class="row g-4">
+        <!-- Accounts and loans -->
+        <div class="col-12 col-lg-8">
+          <section class="card bp-card h-100 p-4" aria-labelledby="accounts-title">
+            <div class="d-flex justify-content-between align-items-center mb-3">
+              <h2 id="accounts-title" class="h5 fw-bold mb-0">My accounts and loans</h2>
+            </div>
+
+            @if (accounts().length === 0 && loans().length === 0) {
+              <p class="text-secondary mb-0">No accounts or loans are linked to this profile yet.</p>
+            }
+
+            @for (account of accounts(); track account.linkId) {
+              <div class="bp-list-row">
+                <div>
+                  <div class="fw-semibold">Savings and current account</div>
+                  <div class="text-secondary small">Account ending {{ account.productNumber.slice(-4) }}</div>
+                </div>
+                <div class="fw-semibold">{{ formatMoney(account.balance, account.currency) }}</div>
+              </div>
+            }
+            @for (loan of loans(); track loan.linkId) {
+              <div class="bp-list-row">
+                <div>
+                  <div class="fw-semibold">Loan</div>
+                  <div class="text-secondary small">Loan ending {{ loan.productNumber.slice(-4) }}</div>
+                </div>
+                <div class="text-end">
+                  <div class="fw-semibold">{{ formatMoney(loan.balance, loan.currency) }}</div>
+                  <div class="text-secondary small">Outstanding</div>
+                </div>
+              </div>
+            }
+          </section>
+        </div>
+
+        <!-- Chat with the virtual assistant -->
+        <div class="col-12 col-lg-4">
+          <section class="card bp-card bp-highlight h-100 p-4" aria-labelledby="chat-title">
+            <h2 id="chat-title" class="h5 fw-bold">Chat with BankPilot assistant</h2>
+            <p class="text-secondary">Ask about loan eligibility, documents you need, or next steps.</p>
+            <span class="badge bp-badge-soon mb-3 align-self-start">Coming soon</span>
+            <button type="button" class="btn btn-primary mt-auto" disabled>Start chat</button>
+          </section>
+        </div>
+
+        <!-- Notifications -->
+        <div class="col-12 col-md-6 col-xl-4">
+          <section class="card bp-card h-100 p-4" aria-labelledby="notifications-title">
+            <div class="d-flex justify-content-between align-items-center mb-3">
+              <h2 id="notifications-title" class="h5 fw-bold mb-0">Notifications</h2>
+              @if (unreadCount() > 0) {
+                <span class="badge bp-badge-type">{{ unreadCount() }} unread</span>
+              }
+            </div>
+
+            @if (recentNotifications().length === 0) {
+              <p class="text-secondary mb-0">You have no notifications.</p>
+            }
+
+            @for (note of recentNotifications(); track note.notificationId) {
+              <div class="bp-list-row align-items-start">
+                <div>
+                  <div class="fw-semibold" [class.text-secondary]="note.read">{{ note.title }}</div>
+                  <div class="text-secondary small">{{ note.message }}</div>
+                  <div class="text-secondary small">{{ note.createdAt | date: 'mediumDate' }}</div>
+                </div>
+                @if (!note.read) {
+                  <button
+                    type="button"
+                    class="btn btn-sm btn-outline-primary flex-shrink-0"
+                    [disabled]="markingRead() === note.notificationId"
+                    (click)="markRead(note)"
+                  >
+                    Mark read
+                  </button>
+                }
+              </div>
+            }
+          </section>
+        </div>
+
+        <!-- Applications -->
+        <div class="col-12 col-md-6 col-xl-4">
+          <section class="card bp-card h-100 p-4" aria-labelledby="applications-title">
+            <h2 id="applications-title" class="h5 fw-bold">Applications</h2>
+            <p class="text-secondary">Start a loan application with guided documents and an eligibility check.</p>
+            <span class="badge bp-badge-soon mb-3 align-self-start">Coming soon</span>
+            <button type="button" class="btn btn-primary mt-auto" disabled>New application</button>
+          </section>
+        </div>
+
+        <!-- Officers and bookings -->
+        <div class="col-12 col-md-6 col-xl-4">
+          <section class="card bp-card h-100 p-4" aria-labelledby="officers-title">
+            <h2 id="officers-title" class="h5 fw-bold">Officers and bookings</h2>
+            <p class="text-secondary">Book a video call or branch visit with a relationship manager or loan officer.</p>
+            <span class="badge bp-badge-soon mb-3 align-self-start">Coming soon</span>
+            <button type="button" class="btn btn-outline-primary mt-auto" disabled>Book a slot</button>
+          </section>
+        </div>
+
+        <!-- Settings and consents -->
+        <div class="col-12 col-md-6 col-xl-4">
+          <section class="card bp-card h-100 p-4" aria-labelledby="settings-title">
+            <h2 id="settings-title" class="h5 fw-bold">Settings and consents</h2>
+            <p class="text-secondary">Manage your profile details and data sharing consents, including Account Aggregator.</p>
+            <span class="badge bp-badge-soon mb-3 align-self-start">Coming soon</span>
+            <button type="button" class="btn btn-outline-primary mt-auto" disabled>Manage consents</button>
+          </section>
+        </div>
+
+        <!-- Premium services -->
+        <div class="col-12 col-md-6 col-xl-4">
+          <section class="card bp-card h-100 p-4" aria-labelledby="premium-title">
+            <h2 id="premium-title" class="h5 fw-bold">Premium services</h2>
+            @if (profile()?.tier === 'PREMIUM') {
+              <p class="text-secondary">Preferential rate offers, a dedicated relationship manager, and wealth and risk-advisory consultations.</p>
+              <span class="badge bp-badge-soon mb-3 align-self-start">Coming soon</span>
+            } @else {
+              <p class="text-secondary">Preferential rate offers, a dedicated relationship manager, and wealth and risk-advisory consultations.</p>
+              <span class="badge bp-badge-locked mb-3 align-self-start">Available to Premium customers</span>
+            }
+            <button type="button" class="btn btn-outline-primary mt-auto" disabled>View premium services</button>
+          </section>
+        </div>
+      </div>
+    }
+  </div>
+</main>
+
+<app-site-footer />
