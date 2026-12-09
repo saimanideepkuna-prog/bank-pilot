@@ -395,8 +395,123 @@
                 <li><span><b>Address proof</b> <span class="muted">· sample-document.pdf</span></span><span class="badge ok">Valid</span></li>
                 <li><span><b>Bank statement</b> <span class="muted">· sample-document.pdf</span></span><span class="badge ok">Valid</span></li>
               </ul>
-              <div class="alert ok">All required documents are uploaded.</div>
+              <div class="alert ok"><b>All required documents are uploaded!</b><p style="margin:.5rem 0 0">Proceeding to submission step in 3 seconds...</p></div>
               <p class="muted small" style="margin:0">Status: <b>DRAFT</b> · Updated Dec 9, 2026, 12:55:10 AM</p>
+              <p style="margin:1rem 0 0"><a href="#submit-ready" data-go="submit-ready"><b>After 3 seconds →</b></a></p>
+            </div>
+          </section>
+
+          <section class="screen journey" data-id="submit-ready" data-step="5">
+            <div class="toolbar"><h1 class="t" style="margin:0">Apply for a loan</h1><div class="btns"><span class="btn out sm">Back to home</span><span class="btn out sm">Start over</span><span class="btn out sm">Sign out</span></div></div>
+            <div class="stepper-slot"></div>
+            <div class="card">
+              <h2 class="s">Submit your application</h2>
+              <p class="muted">Review your application status below and submit for bank review when ready.</p>
+              <div class="alert ok"><b>All requirements complete!</b> Your application is ready for submission.</div>
+              <h3 class="m">Application Status</h3>
+              <div class="box">
+                <div class="stats" style="grid-template-columns: repeat(2, 1fr)">
+                  <div><div class="l">Status</div><div class="v">DRAFT</div></div>
+                  <div><div class="l">Priority</div><div><span class="badge">Normal</span></div></div>
+                  <div><div class="l">Next Step</div><div>Submit your application for review</div></div>
+                  <div><div class="l">Last Updated</div><div>Dec 9, 2026, 12:55:10 AM</div></div>
+                </div>
+              </div>
+              <h3 class="m">Uploaded Documents</h3>
+              <ul class="list">
+                <li>ID proof <span class="badge ok">Valid</span></li>
+                <li>Address proof <span class="badge ok">Valid</span></li>
+                <li>Salary slip <span class="badge warn">Needs review</span></li>
+                <li>Bank statement <span class="badge ok">Valid</span></li>
+              </ul>
+              <a href="#submit-success" data-go="submit-success" class="btn">Submit Application</a>
+              <p style="margin:1rem 0 0"><a href="#submit-with-pending" data-go="submit-with-pending"><b>See submit with pending items →</b></a> <span class="muted">|</span> <a href="#submit-error-missing-docs" data-go="submit-error-missing-docs"><b>See 409 error →</b></a></p>
+            </div>
+          </section>
+
+          <section class="screen journey" data-id="submit-with-pending" data-step="5">
+            <div class="toolbar"><h1 class="t" style="margin:0">Apply for a loan</h1><div class="btns"><span class="btn out sm">Back to home</span><span class="btn out sm">Start over</span><span class="btn out sm">Sign out</span></div></div>
+            <div class="stepper-slot"></div>
+            <div class="card">
+              <h2 class="s">Submit your application</h2>
+              <p class="muted">Review your application status below and submit for bank review when ready.</p>
+              <div class="alert warn"><b>Please complete the following before submission:</b><ul style="margin:.5rem 0 0"><li>Upload ADDRESS_PROOF</li></ul><a href="#documents-partial" data-go="documents-partial" class="btn out sm" style="margin-top:.75rem">← Back to documents</a></div>
+              <h3 class="m">Application Status</h3>
+              <div class="box">
+                <div class="stats" style="grid-template-columns: repeat(2, 1fr)">
+                  <div><div class="l">Status</div><div class="v">DRAFT</div></div>
+                  <div><div class="l">Priority</div><div><span class="badge">Normal</span></div></div>
+                  <div><div class="l">Next Step</div><div>Upload required documents</div></div>
+                  <div><div class="l">Last Updated</div><div>Dec 9, 2026, 12:50:30 AM</div></div>
+                </div>
+              </div>
+              <h3 class="m">Uploaded Documents</h3>
+              <ul class="list">
+                <li>ID proof <span class="badge ok">Valid</span></li>
+                <li>Salary slip <span class="badge warn">Needs review</span></li>
+              </ul>
+              <span class="btn" style="opacity:.6;cursor:not-allowed">Submit Application</span>
+              <p class="muted small" style="margin:.5rem 0 0">Submit is disabled while documents are pending</p>
+            </div>
+          </section>
+
+          <section class="screen journey" data-id="submit-error-missing-docs" data-step="5">
+            <div class="toolbar"><h1 class="t" style="margin:0">Apply for a loan</h1><div class="btns"><span class="btn out sm">Back to home</span><span class="btn out sm">Start over</span><span class="btn out sm">Sign out</span></div></div>
+            <div class="stepper-slot"></div>
+            <div class="card">
+              <h2 class="s">Submit your application</h2>
+              <p class="muted">Review your application status below and submit for bank review when ready.</p>
+              <div class="alert ok"><b>All requirements complete!</b> Your application is ready for submission.</div>
+              <h3 class="m">Application Status</h3>
+              <div class="box">
+                <div class="stats" style="grid-template-columns: repeat(2, 1fr)">
+                  <div><div class="l">Status</div><div class="v">DRAFT</div></div>
+                  <div><div class="l">Priority</div><div><span class="badge">Normal</span></div></div>
+                  <div><div class="l">Next Step</div><div>Submit your application for review</div></div>
+                  <div><div class="l">Last Updated</div><div>Dec 9, 2026, 12:55:10 AM</div></div>
+                </div>
+              </div>
+              <div class="alert bad"><b>Submission Failed</b><p style="margin:.5rem 0">Missing documents - ADDRESS_PROOF</p><div style="margin-top:.5rem"><div class="small" style="font-weight:600">Missing documents:</div><ul style="margin:.25rem 0 0;padding-left:1.2rem"><li class="small">Address proof</li></ul><a href="#documents-partial" data-go="documents-partial" class="btn out sm" style="margin-top:.5rem">← Go back to upload documents</a></div></div>
+              <span class="btn">Submit Application</span>
+            </div>
+          </section>
+
+          <section class="screen journey" data-id="submit-success" data-step="5">
+            <div class="toolbar"><h1 class="t" style="margin:0">Apply for a loan</h1><div class="btns"><span class="btn out sm">Back to home</span><span class="btn out sm">Start over</span><span class="btn out sm">Sign out</span></div></div>
+            <div class="stepper-slot"></div>
+            <div class="card">
+              <h2 class="s">Submit your application</h2>
+              <div class="alert ok"><b>Application Submitted!</b><p style="margin:.5rem 0 0">Your application has been successfully submitted for review.</p><p class="small muted" style="margin:.5rem 0 0">Redirecting to tracking page...</p></div>
+              <h3 class="m">Application Status</h3>
+              <div class="box">
+                <div class="stats" style="grid-template-columns: repeat(2, 1fr)">
+                  <div><div class="l">Status</div><div class="v">SUBMITTED</div></div>
+                  <div><div class="l">Priority</div><div><span class="badge">Normal</span></div></div>
+                  <div><div class="l">Next Step</div><div>Application is under review</div></div>
+                  <div><div class="l">Last Updated</div><div>Dec 9, 2026, 12:56:45 AM</div></div>
+                </div>
+              </div>
+              <p style="margin:1rem 0 0"><a href="#tracking" data-go="tracking"><b>After 2 seconds →</b></a></p>
+            </div>
+          </section>
+
+          <section class="screen" data-id="tracking">
+            <div class="toolbar"><h1 class="t" style="margin:0">Application Status</h1><div class="btns"><span class="btn out sm">Back to home</span><span class="btn out sm">Sign out</span></div></div>
+            <div class="card">
+              <h2 class="s">Your application has been submitted</h2>
+              <div style="display:flex;gap:.5rem;align-items:center;margin-bottom:1rem">
+                <span class="muted">Status:</span><span class="badge" style="background:var(--primary)">SUBMITTED</span>
+              </div>
+              <p class="muted">Application is under review by the bank</p>
+              <h3 class="m">Uploaded Documents</h3>
+              <ul class="list">
+                <li><span><b>ID proof</b></span><span class="badge ok">Valid</span></li>
+                <li><span><b>Address proof</b></span><span class="badge ok">Valid</span></li>
+                <li><span><b>Salary slip</b></span><span class="badge warn">Needs review</span></li>
+                <li><span><b>Bank statement</b></span><span class="badge ok">Valid</span></li>
+              </ul>
+              <div class="alert ok">All required items are complete. Your application is under review.</div>
+              <p class="muted small" style="margin:0">Application ID: <code>98dfe369-8db8-4c95-8527-87fbb18944a0</code> · Updated Dec 9, 2026, 12:56:45 AM</p>
             </div>
           </section>
 
@@ -456,8 +571,23 @@
       text: 'Salary slip and ID proof uploaded. The salary slip is flagged NEEDS_REVIEW for an income mismatch; address proof and bank statement are still pending.',
       api: ['POST /loan-applications/{applicationId}/documents (multipart: documentType, file)', 'GET /loan-applications/{applicationId}/status'] },
     { id: 'documents-complete', group: 'Loan journey', title: 'Step 4 · Documents (complete)', act: 'Act 4 · Documents',
-      text: 'Every required document is uploaded, so nothing is pending. The salary slip still shows the review flag. Submitting (act 6) is the next stage and is not part of this UI yet.',
+      text: 'Every required document is uploaded, so nothing is pending. The salary slip still shows the review flag. Auto-navigates to Submit step after 3 seconds.',
       api: ['POST /loan-applications/{applicationId}/documents', 'GET /loan-applications/{applicationId}/status'] },
+    { id: 'submit-ready', group: 'Loan journey', title: 'Step 5 · Submit (ready)', act: 'Act 6 · Submit',
+      text: 'All requirements complete. Application is ready for submission. Shows application status, uploaded documents, and submit button.',
+      api: ['GET /loan-applications/{applicationId}/status'] },
+    { id: 'submit-with-pending', group: 'Loan journey', title: 'Step 5 · Submit (pending)', act: 'Act 6 · Submit',
+      text: 'Submit button is disabled when documents are still pending. User must go back to upload missing documents.',
+      api: ['GET /loan-applications/{applicationId}/status'] },
+    { id: 'submit-error-missing-docs', group: 'Loan journey', title: 'Step 5 · Submit (409 error)', act: 'Act 6 · Submit',
+      text: 'Submission failed with 409 DOCUMENTS_MISSING conflict. Shows specific missing document types and link back to documents step.',
+      api: ['POST /loan-applications/{applicationId}/submit → 409 DOCUMENTS_MISSING'] },
+    { id: 'submit-success', group: 'Loan journey', title: 'Step 5 · Submit (success)', act: 'Act 6 · Submit',
+      text: 'Application successfully submitted. Status changes to SUBMITTED. Redirects to tracking page after 2 seconds.',
+      api: ['POST /loan-applications/{applicationId}/submit → 200'] },
+    { id: 'tracking', group: 'Tracking', title: 'Application tracking', act: 'Post-submission',
+      text: 'Post-submission tracking view. Shows final status, uploaded documents, and application details. Reached after successful submission.',
+      api: ['GET /loan-applications/{applicationId}/status'] },
   ];
 
   const STEPS = [
@@ -465,9 +595,10 @@
     { n: 2, label: 'Guidance', hint: 'Describe your need', first: 'guidance' },
     { n: 3, label: 'Apply', hint: 'Create application', first: 'apply' },
     { n: 4, label: 'Documents', hint: 'Upload documents', first: 'documents' },
+    { n: 5, label: 'Submit', hint: 'Final submission', first: 'submit-ready' },
   ];
   // Steps shown as completed on screens where the journey is further along than the step number alone implies.
-  const COMPLETE_STATE = { 'guidance-result': [1, 2], 'apply-created': [1, 2, 3], 'documents-complete': [1, 2, 3, 4] };
+  const COMPLETE_STATE = { 'guidance-result': [1, 2], 'apply-created': [1, 2, 3], 'documents-complete': [1, 2, 3, 4], 'submit-ready': [1, 2, 3, 4], 'submit-with-pending': [1, 2, 3, 4], 'submit-error-missing-docs': [1, 2, 3, 4], 'submit-success': [1, 2, 3, 4, 5] };
 
   const byId = Object.fromEntries(SCREENS.map((s, i) => [s.id, i]));
   const sections = Object.fromEntries([...document.querySelectorAll('.screen')].map(el => [el.dataset.id, el]));
@@ -477,7 +608,7 @@
     const s = sections[id];
     const current = Number(s.dataset.step);
     // A step is reachable once the previous one produced its result.
-    const maxReachable = { onboard: 2, guidance: 2, 'guidance-result': 3, apply: 3, 'apply-error': 3, 'apply-created': 4, documents: 4, 'documents-partial': 4, 'documents-complete': 4 }[id];
+    const maxReachable = { onboard: 2, guidance: 2, 'guidance-result': 3, apply: 3, 'apply-error': 3, 'apply-created': 4, documents: 4, 'documents-partial': 4, 'documents-complete': 5, 'submit-ready': 5, 'submit-with-pending': 5, 'submit-error-missing-docs': 5, 'submit-success': 5, tracking: 5 }[id];
     return { current, locked: step > maxReachable };
   }
 
