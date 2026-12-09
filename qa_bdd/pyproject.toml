@@ -1,0 +1,40 @@
+[project]
+name = "bank_qa_bdd"
+version = "0.1.0"
+description = "Pytest-BDD acceptance tests for the BankPilot application"
+readme = "README.md"
+requires-python = ">=3.14"
+dependencies = [
+    "pytest",
+    "pytest-bdd>=8.1.0",
+    "loguru",
+    "requests>=2.34.2",
+    "selenium==4.52.0",
+    "pytest-html>=4.2.0",
+    "pytest-env<=0.8.0",
+    "pytest-xdist>=3.2.0",
+    "pandas>=3.1.0",
+    "autopep8>=2.3.2",
+    "python-dotenv>=1.2.4",
+    "bs4>=0.0.2",
+    "openpyxl>=3.1.5",
+    "ruff>=0.17.3",
+    "pydantic>=2.14.2",
+    "behave>=1.3.3",
+    "allure-behave>=2.16.2",
+    "pytest-cov>=7.1.0",
+]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = "-ra"
+markers = [
+    "frontend: browser-based tests requiring the Angular app and a Chrome-compatible browser",
+]
+
+[build-system]
+requires = ["uv_build>=0.13.5,<0.14.0"]
+build-backend = "uv_build"
+
+[tool.uv]
+package = false
