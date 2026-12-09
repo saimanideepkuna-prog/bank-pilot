@@ -55,7 +55,7 @@ describe('BookingComponent', () => {
 
   it('should display stepper with all steps', () => {
     const compiled = fixture.nativeElement as HTMLElement;
-    const steps = compiled.querySelectorAll('.bp-step');
+    const steps = compiled.querySelectorAll('.arrow-tab');
 
     expect(steps.length).toBe(4);
     expect(BOOKING_STEPS.length).toBe(4);
@@ -66,7 +66,7 @@ describe('BookingComponent', () => {
     expect(compiled.querySelector('app-branch-search-step')).toBeTruthy();
   });
 
-  it('should navigate to step 2 when branch is selected', () => {
+  it('should navigate to step 2 when branch is selected', async () => {
     store.selectedBranch.set({
       branchId: 'BR-001',
       name: 'Test Branch',
@@ -81,13 +81,15 @@ describe('BookingComponent', () => {
     });
     store.goTo(2);
     fixture.detectChanges();
+    await fixture.whenStable();
+    fixture.detectChanges();
 
     const compiled = fixture.nativeElement as HTMLElement;
     expect(compiled.querySelector('app-officer-selection-step')).toBeTruthy();
     expect(store.currentStep()).toBe(2);
   });
 
-  it('should navigate to step 3 when officer is selected', () => {
+  it('should navigate to step 3 when officer is selected', async () => {
     store.selectedBranch.set({
       branchId: 'BR-001',
       name: 'Test Branch',
@@ -113,13 +115,15 @@ describe('BookingComponent', () => {
     });
     store.goTo(3);
     fixture.detectChanges();
+    await fixture.whenStable();
+    fixture.detectChanges();
 
     const compiled = fixture.nativeElement as HTMLElement;
     expect(compiled.querySelector('app-booking-details-step')).toBeTruthy();
     expect(store.currentStep()).toBe(3);
   });
 
-  it('should navigate to step 4 when booking is created', () => {
+  it('should navigate to step 4 when booking is created', async () => {
     store.booking.set({
       bookingId: 'booking-123',
       profileId: 'prof-123',
@@ -132,6 +136,8 @@ describe('BookingComponent', () => {
       branchId: null,
     });
     store.goTo(4);
+    fixture.detectChanges();
+    await fixture.whenStable();
     fixture.detectChanges();
 
     const compiled = fixture.nativeElement as HTMLElement;
