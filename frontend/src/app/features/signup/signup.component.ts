@@ -11,7 +11,7 @@ import { MfaVerificationComponent } from '../mfa/mfa-verification.component';
 import { SiteFooterComponent } from '../../shared/layout/site-footer.component';
 import { SiteHeaderComponent } from '../../shared/layout/site-header.component';
 
-type SignUpField = 'name' | 'email' | 'phone' | 'username' | 'password' | 'employeeId';
+type SignUpField = 'name' | 'email' | 'phone' | 'username' | 'password' | 'confirmPassword' | 'employeeId';
 
 const FIELD_LABELS: Record<SignUpField, string> = {
   name: 'Full name',
@@ -19,8 +19,15 @@ const FIELD_LABELS: Record<SignUpField, string> = {
   phone: 'Phone number',
   username: 'Username',
   password: 'Password',
+  confirmPassword: 'Confirm password',
   employeeId: 'Employee ID',
 };
+
+/** The confirm-password value must equal the password. Kept on the control so the error shows under the field. */
+function passwordsMatchValidator(control: AbstractControl): ValidationErrors | null {
+  const password = control.parent?.get('password')?.value;
+  return control.value === password ? null : { mismatch: true };
+}
 
 /**
  * International format: "+" followed by 8 to 15 digits (E.164), e.g. +919876543210.
@@ -71,6 +78,7 @@ export class SignupComponent {
     phone: ['', [Validators.required, Validators.maxLength(255), Validators.pattern(PHONE_PATTERN)]],
     username: ['', [Validators.required, Validators.minLength(4), Validators.maxLength(255)]],
     password: ['', [Validators.required, Validators.minLength(8), passwordWithinBcryptLimit]],
+    confirmPassword: ['', [Validators.required, passwordsMatchValidator]],
     employeeId: ['', [employeeIdRequiredForEmployee, Validators.maxLength(255)]],
   });
 
@@ -100,6 +108,11 @@ export class SignupComponent {
     this.form.controls.userType.valueChanges
       .pipe(takeUntilDestroyed())
       .subscribe(() => this.form.controls.employeeId.updateValueAndValidity());
+
+    // Re-check the confirm-password match whenever the password changes.
+    this.form.controls.password.valueChanges
+      .pipe(takeUntilDestroyed())
+      .subscribe(() => this.form.controls.confirmPassword.updateValueAndValidity());
   }
 
   get isEmployee(): boolean {
@@ -123,6 +136,7 @@ export class SignupComponent {
     }
     if (errors['maxlength']) return `${label} must be at most 255 characters.`;
     if (errors['passwordTooLong']) return `Password must be at most ${this.passwordMaxBytes} bytes.`;
+    if (errors['mismatch']) return 'Passwords do not match.';
     return `${label} is invalid.`;
   }
 

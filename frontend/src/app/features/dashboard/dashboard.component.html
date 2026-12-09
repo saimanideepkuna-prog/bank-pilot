@@ -1,170 +1,199 @@
 <app-site-header />
 
+<!-- Nav bar: notification and application status icons -->
+<nav class="bp-nav py-2" aria-label="Customer navigation">
+  <div class="container d-flex align-items-center justify-content-between gap-3">
+    <span class="fw-semibold text-secondary small text-truncate">{{ greeting() }}</span>
+    <div class="d-flex align-items-center gap-2 flex-shrink-0">
+      @if (session()?.userType === 'CUSTOMER') {
+        <a routerLink="/notifications" class="bp-nav-icon" aria-label="Notifications" title="Notifications">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 8a6 6 0 0 0-12 0c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.7 21a2 2 0 0 1-3.4 0"/></svg>
+          @if (unreadCount() > 0) {
+            <span class="bp-nav-badge" aria-hidden="true">{{ unreadCount() }}</span>
+          }
+        </a>
+        <a routerLink="/loan" class="bp-nav-icon" aria-label="Application status" title="Application status">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5" y="3" width="14" height="18" rx="2"/><path d="M9 8h6M9 12h6M9 16l2 2 4-4"/></svg>
+        </a>
+      }
+      <button type="button" class="btn btn-outline-primary btn-sm" (click)="logout()">Sign out</button>
+    </div>
+  </div>
+</nav>
+
 <main class="bp-main">
   <div class="container">
-    <!-- Greeting and account summary -->
-    <div class="d-flex flex-column flex-md-row justify-content-between align-items-md-center gap-3 mb-4">
-      <div>
-        <h1 class="h3 fw-bold mb-1">{{ greeting() }}</h1>
-        @if (profile(); as p) {
-          <div class="d-flex flex-wrap gap-2 align-items-center">
-            <span class="badge bp-badge-type">{{ profileTypeLabel(p.profileType) }}</span>
-            @if (p.tier === 'PREMIUM') {
-              <span class="badge bp-badge-premium">Premium customer</span>
-            } @else {
-              <span class="badge bp-badge-standard">Standard customer</span>
-            }
-          </div>
-        } @else {
-          <p class="text-secondary mb-0">Signed in as {{ session()?.username }}</p>
-        }
-      </div>
-      <button type="button" class="btn btn-outline-primary align-self-start align-self-md-center" (click)="logout()">
-        Sign out
-      </button>
-    </div>
-
     @if (loading()) {
       <div class="text-center py-5">
         <div class="spinner-border text-primary" role="status"><span class="visually-hidden">Loading your dashboard</span></div>
       </div>
-    } @else if (loadError() !== null) {
-      <div class="alert alert-danger" role="alert">{{ loadError() }}</div>
-    } @else if (!profile()) {
-      <section class="card bp-card p-4">
-        <h2 class="h5 fw-bold">Bank employee dashboard</h2>
-        <p class="text-secondary mb-0">Staff tools will appear here. Customer services are only available to customers.</p>
-      </section>
     } @else {
-      <div class="row g-4">
-        <!-- Accounts and loans -->
-        <div class="col-12 col-lg-8">
-          <section class="card bp-card h-100 p-4" aria-labelledby="accounts-title">
-            <div class="d-flex justify-content-between align-items-center mb-3">
-              <h2 id="accounts-title" class="h5 fw-bold mb-0">My accounts and loans</h2>
-            </div>
+      @if (loadError() !== null) {
+        <div class="alert alert-danger" role="alert">{{ loadError() }}</div>
+      }
 
-            @if (accounts().length === 0 && loans().length === 0) {
-              <p class="text-secondary mb-0">No accounts or loans are linked to this profile yet.</p>
-            }
-
-            @for (account of accounts(); track account.linkId) {
-              <div class="bp-list-row">
-                <div>
-                  <div class="fw-semibold">Savings and current account</div>
-                  <div class="text-secondary small">Account ending {{ account.productNumber.slice(-4) }}</div>
-                </div>
-                <div class="fw-semibold">{{ formatMoney(account.balance, account.currency) }}</div>
-              </div>
-            }
-            @for (loan of loans(); track loan.linkId) {
-              <div class="bp-list-row">
-                <div>
-                  <div class="fw-semibold">Loan</div>
-                  <div class="text-secondary small">Loan ending {{ loan.productNumber.slice(-4) }}</div>
-                </div>
-                <div class="text-end">
-                  <div class="fw-semibold">{{ formatMoney(loan.balance, loan.currency) }}</div>
-                  <div class="text-secondary small">Outstanding</div>
-                </div>
-              </div>
-            }
-          </section>
-        </div>
-
-        <!-- Chat with the virtual assistant -->
-        <div class="col-12 col-lg-4">
-          <section class="card bp-card bp-highlight h-100 p-4" aria-labelledby="chat-title">
-            <h2 id="chat-title" class="h5 fw-bold">Chat with BankPilot assistant</h2>
-            <p class="text-secondary">Ask about loan eligibility, documents you need, or next steps.</p>
-            <span class="badge bp-badge-soon mb-3 align-self-start">Coming soon</span>
-            <button type="button" class="btn btn-primary mt-auto" disabled>Start chat</button>
-          </section>
-        </div>
-
-        <!-- Notifications -->
-        <div class="col-12 col-md-6 col-xl-4">
-          <section class="card bp-card h-100 p-4" aria-labelledby="notifications-title">
-            <div class="d-flex justify-content-between align-items-center mb-3">
-              <h2 id="notifications-title" class="h5 fw-bold mb-0">Notifications</h2>
-              @if (unreadCount() > 0) {
-                <span class="badge bp-badge-type">{{ unreadCount() }} unread</span>
+      <!-- Hero -->
+      <section class="bp-hero p-4 p-md-5 mb-4" aria-labelledby="hero-title">
+        <div class="row align-items-center g-4">
+          <div class="col-lg-7">
+            <p class="bp-eyebrow mb-2">360° visibility | AI-powered lending</p>
+            <h1 id="hero-title" class="display-6 fw-bold mb-3">Loan360 AI</h1>
+            <p class="lead mb-4">
+              One place to find the right loan, prepare your documents, and follow every step until the money reaches
+              your account.
+            </p>
+            <div class="bp-hero-cta d-flex flex-wrap gap-2">
+              @if (session()?.userType === 'CUSTOMER') {
+                <a routerLink="/loan" class="btn btn-light fw-semibold">Apply for a loan</a>
+                <a routerLink="/notifications" class="btn btn-outline-light">Track my application</a>
+                <a routerLink="/booking" class="btn btn-outline-light">Book a consultation</a>
               }
             </div>
-
-            @if (recentNotifications().length === 0) {
-              <p class="text-secondary mb-0">You have no notifications.</p>
-            }
-
-            @for (note of recentNotifications(); track note.notificationId) {
-              <div class="bp-list-row align-items-start">
-                <div>
-                  <div class="fw-semibold" [class.text-secondary]="note.read">{{ note.title }}</div>
-                  <div class="text-secondary small">{{ note.message }}</div>
-                  <div class="text-secondary small">{{ note.createdAt | date: 'mediumDate' }}</div>
+          </div>
+          <div class="col-lg-5">
+            <div class="row g-3">
+              @for (item of achievements; track item.label) {
+                <div class="col-6">
+                  <div class="bp-stat h-100">
+                    <div class="bp-stat-value">{{ item.value }}</div>
+                    <div class="bp-stat-label">{{ item.label }}</div>
+                  </div>
                 </div>
-                @if (!note.read) {
-                  <button
-                    type="button"
-                    class="btn btn-sm btn-outline-primary flex-shrink-0"
-                    [disabled]="markingRead() === note.notificationId"
-                    (click)="markRead(note)"
-                  >
-                    Mark read
-                  </button>
-                }
+              }
+            </div>
+            <p class="small mt-2 mb-0 opacity-75">Sample figures for demonstration.</p>
+          </div>
+        </div>
+      </section>
+
+      <!-- Scroll-linked image showcase -->
+      <section class="mb-5" aria-labelledby="showcase-title">
+        <div class="d-flex flex-wrap justify-content-between align-items-end gap-2 mb-3">
+          <div>
+            <p class="bp-section-title mb-1">Explore</p>
+            <h2 id="showcase-title" class="h4 fw-bold mb-0">What you can do with Loan360 AI</h2>
+          </div>
+          <span class="small text-secondary">Scroll sideways to explore</span>
+        </div>
+        <div class="bp-flow-nav d-flex justify-content-end gap-2 mb-2">
+          <button type="button" class="btn btn-outline-primary btn-sm" aria-label="Show previous photos" (click)="scrollShowcase(-1)">&#8592;</button>
+          <button type="button" class="btn btn-outline-primary btn-sm" aria-label="Show next photos" (click)="scrollShowcase(1)">&#8594;</button>
+        </div>
+        <div #flow class="bp-flow" tabindex="0" aria-label="Loan360 AI photo strip. Drag, scroll or use the buttons.">
+          @for (item of showcase; track item.src) {
+            <article class="bp-flow-card">
+              <img [src]="item.src" [alt]="item.alt" loading="lazy" />
+              <div class="bp-flow-caption">
+                <h3 class="h6 fw-bold mb-1">{{ item.caption }}</h3>
+                <p class="small text-secondary mb-0">{{ item.text }}</p>
               </div>
-            }
+            </article>
+          }
+        </div>
+      </section>
+
+      <!-- What the platform does -->
+      <section class="row g-4 mb-5" aria-labelledby="features-title">
+        <div class="col-12">
+          <p class="bp-section-title mb-1">About the platform</p>
+          <h2 id="features-title" class="h4 fw-bold mb-0">Loan decisions with fewer surprises</h2>
+        </div>
+        <div class="col-12 col-md-4">
+          <article class="bp-panel">
+            <h3 class="h6 fw-bold">Need analysis</h3>
+            <p class="text-secondary small mb-0">
+              Describe what you need in plain language. The guidance suggests a product, the documents you need and how
+              likely you are to be eligible, with reasons.
+            </p>
+          </article>
+        </div>
+        <div class="col-12 col-md-4">
+          <article class="bp-panel">
+            <h3 class="h6 fw-bold">Document checks</h3>
+            <p class="text-secondary small mb-0">
+              Uploaded payslips and statements are checked for missing items and mismatches, so problems are caught
+              before an officer reviews the file.
+            </p>
+          </article>
+        </div>
+        <div class="col-12 col-md-4">
+          <article class="bp-panel">
+            <h3 class="h6 fw-bold">Priority and alerts</h3>
+            <p class="text-secondary small mb-0">
+              Flag an urgent need with a deadline. You receive alerts about pending items and approvals, plus alternatives
+              such as a top-up or overdraft.
+            </p>
+          </article>
+        </div>
+      </section>
+
+      <div class="row g-4 mb-5">
+        <!-- Products -->
+        <div class="col-12 col-lg-5">
+          <section class="bp-panel" aria-labelledby="products-title">
+            <p class="bp-section-title mb-1">Products</p>
+            <h2 id="products-title" class="h5 fw-bold mb-3">Loans for every goal</h2>
+            <div class="d-flex flex-wrap gap-2">
+              @for (product of products; track product) {
+                <span class="bp-chip">{{ product }} loan</span>
+              }
+            </div>
+            <p class="text-secondary small mt-3 mb-0">
+              Rates, eligibility and documents depend on the product. Guidance is based on the details you share.
+            </p>
           </section>
         </div>
 
-        <!-- Applications -->
-        <div class="col-12 col-md-6 col-xl-4">
-          <section class="card bp-card h-100 p-4" aria-labelledby="applications-title">
-            <h2 id="applications-title" class="h5 fw-bold">Applications</h2>
-            <p class="text-secondary">Start a loan application with guided documents and an eligibility check.</p>
-            <span class="badge bp-badge-soon mb-3 align-self-start">Coming soon</span>
-            <button type="button" class="btn btn-primary mt-auto" disabled>New application</button>
-          </section>
-        </div>
-
-        <!-- Officers and bookings -->
-        <div class="col-12 col-md-6 col-xl-4">
-          <section class="card bp-card h-100 p-4" aria-labelledby="officers-title">
-            <h2 id="officers-title" class="h5 fw-bold">Officers and bookings</h2>
-            <p class="text-secondary">Book a video call or branch visit with a relationship manager or loan officer.</p>
-            <span class="badge bp-badge-soon mb-3 align-self-start">Coming soon</span>
-            <button type="button" class="btn btn-outline-primary mt-auto" disabled>Book a slot</button>
-          </section>
-        </div>
-
-        <!-- Settings and consents -->
-        <div class="col-12 col-md-6 col-xl-4">
-          <section class="card bp-card h-100 p-4" aria-labelledby="settings-title">
-            <h2 id="settings-title" class="h5 fw-bold">Settings and consents</h2>
-            <p class="text-secondary">Manage your profile details and data sharing consents, including Account Aggregator.</p>
-            <span class="badge bp-badge-soon mb-3 align-self-start">Coming soon</span>
-            <button type="button" class="btn btn-outline-primary mt-auto" disabled>Manage consents</button>
-          </section>
-        </div>
-
-        <!-- Premium services -->
-        <div class="col-12 col-md-6 col-xl-4">
-          <section class="card bp-card h-100 p-4" aria-labelledby="premium-title">
-            <h2 id="premium-title" class="h5 fw-bold">Premium services</h2>
-            @if (profile()?.tier === 'PREMIUM') {
-              <p class="text-secondary">Preferential rate offers, a dedicated relationship manager, and wealth and risk-advisory consultations.</p>
-              <span class="badge bp-badge-soon mb-3 align-self-start">Coming soon</span>
-            } @else {
-              <p class="text-secondary">Preferential rate offers, a dedicated relationship manager, and wealth and risk-advisory consultations.</p>
-              <span class="badge bp-badge-locked mb-3 align-self-start">Available to Premium customers</span>
-            }
-            <button type="button" class="btn btn-outline-primary mt-auto" disabled>View premium services</button>
+        <!-- How it works -->
+        <div class="col-12 col-lg-7">
+          <section class="bp-panel" aria-labelledby="steps-title">
+            <p class="bp-section-title mb-1">How it works</p>
+            <h2 id="steps-title" class="h5 fw-bold mb-3">Four steps to funds</h2>
+            <ol class="list-unstyled d-grid gap-3 mb-0">
+              @for (step of steps; track step.title; let i = $index) {
+                <li class="d-flex gap-3 align-items-start">
+                  <span class="bp-step-number">{{ i + 1 }}</span>
+                  <div>
+                    <div class="fw-semibold">{{ step.title }}</div>
+                    <div class="text-secondary small">{{ step.text }}</div>
+                  </div>
+                </li>
+              }
+            </ol>
           </section>
         </div>
       </div>
+
+      <!-- Achievements -->
+      <section class="bp-panel mb-4" aria-labelledby="achievements-title">
+        <p class="bp-section-title mb-1">Achievements</p>
+        <h2 id="achievements-title" class="h5 fw-bold mb-3">Milestones so far</h2>
+        <ul class="list-unstyled row row-cols-1 row-cols-sm-2 row-cols-lg-4 g-3 mb-0">
+          @for (item of achievements; track item.label) {
+            <li class="col">
+              <div class="d-flex align-items-center gap-3 p-3 rounded-3 border h-100">
+                <span class="bp-achievement-badge" aria-hidden="true">
+                  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12l5 5 9-10"/></svg>
+                </span>
+                <div>
+                  <div class="fw-bold">{{ item.value }}</div>
+                  <div class="small text-secondary">{{ item.label }}</div>
+                </div>
+              </div>
+            </li>
+          }
+        </ul>
+      </section>
+
+      @if (!profile() && session()?.userType !== 'CUSTOMER') {
+        <p class="small text-secondary mb-4">Bank staff tools will appear here.</p>
+      }
     }
   </div>
 </main>
+
+@if (session()?.userType === 'CUSTOMER') {
+  <app-assistant />
+}
 
 <app-site-footer />

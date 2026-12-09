@@ -137,7 +137,10 @@ import { ConfirmationStepComponent } from './confirmation-step.component';
       <div class="container">
         <div class="row mb-4">
           <div class="col">
-            <h1 class="h3 fw-bold mb-3">Book a Consultation</h1>
+            <div class="d-flex flex-wrap justify-content-between align-items-start gap-2 mb-3">
+              <h1 class="h3 fw-bold mb-0">Book a Consultation</h1>
+              <a routerLink="/home" class="btn btn-outline-secondary btn-sm">Back to home</a>
+            </div>
             <p class="text-secondary mb-0">
               Follow these 4 simple steps to schedule your consultation with a loan officer.
             </p>

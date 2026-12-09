@@ -28,7 +28,7 @@ describe('SignupComponent', () => {
   };
 
   function fillCustomer(): void {
-    component.form.patchValue(customer);
+    component.form.patchValue({ ...customer, confirmPassword: customer.password });
     fixture.detectChanges();
   }
 
@@ -114,6 +114,44 @@ describe('SignupComponent', () => {
 
     expect(el().textContent).toContain('Username must be at least 4 characters.');
     http.expectNone('/api/v1/auth/signup');
+  });
+
+  it('requires the confirm password field', () => {
+    component.form.controls.confirmPassword.setValue('');
+    expect(component.form.controls.confirmPassword.errors?.['required']).toBeTruthy();
+  });
+
+  it('flags a confirm password that does not match the password', () => {
+    component.form.controls.password.setValue('Pass@1234');
+    component.form.controls.confirmPassword.setValue('Pass@1235');
+    expect(component.form.controls.confirmPassword.errors?.['mismatch']).toBeTrue();
+    component.form.controls.confirmPassword.markAsTouched();
+    fixture.detectChanges();
+    expect(el().querySelector('#confirm-password-error')?.textContent).toContain('Passwords do not match.');
+  });
+
+  it('accepts a confirm password that matches, and re-checks when the password changes', () => {
+    component.form.controls.password.setValue('Pass@1234');
+    component.form.controls.confirmPassword.setValue('Pass@1234');
+    expect(component.form.controls.confirmPassword.valid).toBeTrue();
+    component.form.controls.password.setValue('Other@999');
+    expect(component.form.controls.confirmPassword.errors?.['mismatch']).toBeTrue();
+  });
+
+  it('does not send the confirm password to the API', () => {
+    fillCustomer();
+    submit();
+    const req = http.expectOne('/api/v1/auth/signup');
+    expect(req.request.body['confirmPassword']).toBeUndefined();
+    req.flush({ userId: 'u1', userType: 'CUSTOMER', username: 'priya.sharma', apiKey: 'k', profileId: 'p1' });
+  });
+
+  it('blocks submit when the passwords do not match', () => {
+    fillCustomer();
+    component.form.controls.confirmPassword.setValue('Different@1');
+    submit();
+    http.expectNone('/api/v1/auth/signup');
+    expect(component.form.controls.confirmPassword.invalid).toBeTrue();
   });
 
   it('requires a password of at least 8 characters', () => {

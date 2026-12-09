@@ -1,14 +1,14 @@
 import { provideHttpClient } from '@angular/common/http';
 import { provideHttpClientTesting } from '@angular/common/http/testing';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
-import { provideRouter } from '@angular/router';
+import { Router, provideRouter } from '@angular/router';
 import { of, throwError } from 'rxjs';
 
 import { API_BASE_URL } from '../../core/auth/api-base-url';
 import { AuthService } from '../../core/auth/auth.service';
-import { AppNotification, LinkedProduct, Profile } from '../../core/profile/profile.models';
+import { AppNotification, Profile } from '../../core/profile/profile.models';
 import { ProfileService } from '../../core/profile/profile.service';
-import { DashboardComponent, timeOfDayGreeting } from './dashboard.component';
+import { ACHIEVEMENTS, DashboardComponent, LOAN_PRODUCTS, SHOWCASE_ITEMS, timeOfDayGreeting } from './dashboard.component';
 
 describe('DashboardComponent', () => {
   let fixture: ComponentFixture<DashboardComponent>;
@@ -24,11 +24,6 @@ describe('DashboardComponent', () => {
     createdAt: '2026-12-01T10:00:00Z',
   };
 
-  const products: LinkedProduct[] = [
-    { linkId: 'l1', profileId: 'p1', productType: 'ACCOUNT', productNumber: '123456789012', applicationId: null, status: 'ACTIVE', balance: 25000, currency: 'INR' },
-    { linkId: 'l2', profileId: 'p1', productType: 'LOAN', productNumber: '998877665544', applicationId: 'a1', status: 'ACTIVE', balance: 180000, currency: 'INR' },
-  ];
-
   const notes: AppNotification[] = [
     { notificationId: 'n1', profileId: 'p1', type: 'EMI_REMINDER', title: 'EMI due soon', message: 'Your EMI is due on 15 Dec.', applicationId: null, read: false, createdAt: '2026-12-05T09:00:00Z' },
     { notificationId: 'n2', profileId: 'p1', type: 'KYC_RENEWAL', title: 'KYC renewal', message: 'Renew your KYC.', applicationId: null, read: true, createdAt: '2026-12-01T09:00:00Z' },
@@ -36,7 +31,11 @@ describe('DashboardComponent', () => {
 
   const el = (): HTMLElement => fixture.nativeElement as HTMLElement;
 
-  async function createWithSession(profileId: string | null): Promise<void> {
+  async function createWithSession(profileId: string | null, failProfileLoad = false): Promise<void> {
+    profiles = jasmine.createSpyObj<ProfileService>('ProfileService', ['getProfile', 'listNotifications', 'markNotificationRead']);
+    profiles.getProfile.and.returnValue(failProfileLoad ? throwError(() => new Error('down')) : of(profile));
+    profiles.listNotifications.and.returnValue(of(notes));
+
     TestBed.configureTestingModule({
       imports: [DashboardComponent],
       providers: [
@@ -59,88 +58,134 @@ describe('DashboardComponent', () => {
     fixture.detectChanges();
   }
 
-  beforeEach(() => {
-    sessionStorage.clear();
-    profiles = jasmine.createSpyObj<ProfileService>('ProfileService', [
-      'getProfile',
-      'listLinkedProducts',
-      'listNotifications',
-      'markNotificationRead',
-    ]);
-    profiles.getProfile.and.returnValue(of(profile));
-    profiles.listLinkedProducts.and.returnValue(of(products));
-    profiles.listNotifications.and.returnValue(of(notes));
+  describe('for a customer', () => {
+    beforeEach(async () => {
+      await createWithSession('p1');
+    });
+
+    it('loads the profile and notifications for the session profile', () => {
+      expect(profiles.getProfile).toHaveBeenCalledWith('p1');
+      expect(profiles.listNotifications).toHaveBeenCalledWith('p1');
+    });
+
+    it('shows a greeting with the customer name', () => {
+      expect(el().textContent).toContain('Priya Sharma');
+    });
+
+    it('shows a notifications icon with the unread count', () => {
+      const link = el().querySelector('a[aria-label="Notifications"]');
+      expect(link?.getAttribute('href')).toBe('/notifications');
+      expect(link?.querySelector('.bp-nav-badge')?.textContent?.trim()).toBe('1');
+    });
+
+    it('shows an application status icon', () => {
+      const link = el().querySelector('a[aria-label="Application status"]');
+      expect(link).toBeTruthy();
+    });
+
+    it('shows the Loan360 AI heading and the hero call to action', () => {
+      expect(el().querySelector('#hero-title')?.textContent).toContain('Loan360 AI');
+      const apply = Array.from(el().querySelectorAll('a')).find((a) => a.textContent?.includes('Apply for a loan'));
+      expect(apply?.getAttribute('href')).toBe('/loan');
+    });
+
+    it('renders each showcase photo once, with alt text', () => {
+      const images = el().querySelectorAll<HTMLImageElement>('.bp-flow-card img');
+      expect(images.length).toBe(SHOWCASE_ITEMS.length);
+      images.forEach((img) => expect(img.getAttribute('alt')).toBeTruthy());
+    });
+
+    it('does not move the photo strip on its own', () => {
+      const strip = el().querySelector<HTMLElement>('.bp-flow');
+      expect(strip).toBeTruthy();
+      expect(getComputedStyle(strip!).animationName).toBe('none');
+    });
+
+    it('scrolls the photo strip when Previous or Next is pressed', () => {
+      const strip = el().querySelector<HTMLElement>('.bp-flow')!;
+      spyOn(strip, 'scrollBy');
+      const next = el().querySelector<HTMLButtonElement>('button[aria-label="Show next photos"]');
+      const previous = el().querySelector<HTMLButtonElement>('button[aria-label="Show previous photos"]');
+      next?.click();
+      previous?.click();
+      expect(strip.scrollBy).toHaveBeenCalledTimes(2);
+    });
+
+    it('links the hero "Track my application" button to notifications', () => {
+      const track = Array.from(el().querySelectorAll('a')).find((a) => a.textContent?.includes('Track my application'));
+      expect(track?.getAttribute('href')).toBe('/notifications');
+    });
+
+    it('links the "Book a consultation" button to the booking page', () => {
+      const book = Array.from(el().querySelectorAll('a')).find((a) => a.textContent?.includes('Book a consultation'));
+      expect(book?.getAttribute('href')).toBe('/booking');
+    });
+
+    it('links the bell icon to the notifications page', () => {
+      expect(el().querySelector('a[aria-label="Notifications"]')?.getAttribute('href')).toBe('/notifications');
+    });
+
+    it('links the application status icon to the loan journey', () => {
+      expect(el().querySelector('a[aria-label="Application status"]')?.getAttribute('href')).toBe('/loan');
+    });
+
+    it('lists the loan products', () => {
+      LOAN_PRODUCTS.forEach((product) => expect(el().textContent).toContain(`${product} loan`));
+    });
+
+    it('shows the achievements with the sample-data note', () => {
+      ACHIEVEMENTS.forEach((item) => expect(el().textContent).toContain(item.label));
+      expect(el().textContent).toContain('Sample figures for demonstration.');
+    });
+
+    it('signs out and navigates to login', () => {
+      const router = TestBed.inject(Router);
+      spyOn(router, 'navigateByUrl').and.resolveTo(true);
+      const signOut = Array.from(el().querySelectorAll('button')).find((b) => b.textContent?.includes('Sign out'));
+      signOut?.click();
+      expect(router.navigateByUrl).toHaveBeenCalledWith('/login');
+    });
+
   });
 
-  afterEach(() => sessionStorage.clear());
+  describe('when the profile cannot be loaded', () => {
+    beforeEach(async () => {
+      await createWithSession('p1', true);
+    });
 
-  it('shows the greeting, profile type and tier from the profile', async () => {
-    await createWithSession('p1');
-
-    expect(el().textContent).toContain('Priya Sharma');
-    expect(el().textContent).toContain('Individual');
-    expect(el().textContent).toContain('Standard customer');
+    it('shows a load error and still shows the static Loan360 content', () => {
+      expect(el().textContent).toContain('We could not load your dashboard');
+      expect(el().querySelector('#hero-title')).toBeTruthy();
+    });
   });
 
-  it('lists accounts and loans with the last four digits only', async () => {
-    await createWithSession('p1');
+  describe('for a bank employee', () => {
+    beforeEach(async () => {
+      await createWithSession(null);
+    });
 
-    expect(el().textContent).toContain('Account ending 9012');
-    expect(el().textContent).toContain('Loan ending 5544');
-    expect(el().textContent).not.toContain('123456789012');
-    expect(el().textContent).toContain('Outstanding');
+    it('does not show customer icons or the apply call to action', () => {
+      expect(el().querySelector('a[aria-label="Notifications"]')).toBeNull();
+      expect(el().querySelector('a[href="/loan"]')).toBeNull();
+    });
+
+    it('does not call the customer APIs', () => {
+      expect(profiles.getProfile).not.toHaveBeenCalled();
+      expect(profiles.listNotifications).not.toHaveBeenCalled();
+    });
   });
 
-  it('shows recent notifications and the unread count', async () => {
-    await createWithSession('p1');
+  describe('timeOfDayGreeting', () => {
+    it('returns morning before noon', () => {
+      expect(timeOfDayGreeting(new Date(2026, 0, 1, 9))).toBe('Good morning');
+    });
 
-    expect(el().textContent).toContain('EMI due soon');
-    expect(el().textContent).toContain('1 unread');
-  });
+    it('returns afternoon from noon until 5 pm', () => {
+      expect(timeOfDayGreeting(new Date(2026, 0, 1, 14))).toBe('Good afternoon');
+    });
 
-  it('marks a notification as read and updates the unread count', async () => {
-    profiles.markNotificationRead.and.returnValue(of({ ...notes[0], read: true }));
-    await createWithSession('p1');
-
-    const button = Array.from(el().querySelectorAll('button')).find((b) => b.textContent?.includes('Mark read')) as HTMLButtonElement;
-    button.click();
-    fixture.detectChanges();
-
-    expect(profiles.markNotificationRead).toHaveBeenCalledWith('n1');
-    expect(el().textContent).not.toContain('unread');
-  });
-
-  it('locks premium services for standard customers', async () => {
-    await createWithSession('p1');
-
-    expect(el().textContent).toContain('Available to Premium customers');
-  });
-
-  it('shows premium customer status for premium customers', async () => {
-    profiles.getProfile.and.returnValue(of({ ...profile, tier: 'PREMIUM' }));
-    await createWithSession('p1');
-
-    expect(el().textContent).toContain('Premium customer');
-    expect(el().textContent).not.toContain('Available to Premium customers');
-  });
-
-  it('shows an error message when the dashboard cannot be loaded', async () => {
-    profiles.getProfile.and.returnValue(throwError(() => new Error('down')));
-    await createWithSession('p1');
-
-    expect(el().querySelector('[role="alert"]')?.textContent).toContain('We could not load your dashboard');
-  });
-
-  it('shows the staff message and makes no API calls for bank employees', async () => {
-    await createWithSession(null);
-
-    expect(el().textContent).toContain('Bank employee dashboard');
-    expect(profiles.getProfile).not.toHaveBeenCalled();
-  });
-
-  it('chooses the greeting by time of day', () => {
-    expect(timeOfDayGreeting(new Date(2026, 11, 8, 9))).toBe('Good morning');
-    expect(timeOfDayGreeting(new Date(2026, 11, 8, 14))).toBe('Good afternoon');
-    expect(timeOfDayGreeting(new Date(2026, 11, 8, 20))).toBe('Good evening');
+    it('returns evening from 5 pm', () => {
+      expect(timeOfDayGreeting(new Date(2026, 0, 1, 19))).toBe('Good evening');
+    });
   });
 });
