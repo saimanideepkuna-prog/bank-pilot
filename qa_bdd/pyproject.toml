@@ -1,11 +1,12 @@
 [project]
 name = "bank_qa_bdd"
 version = "0.1.0"
-description = "Add your description here"
+description = "Pytest-BDD acceptance tests for the BankPilot application"
 readme = "README.md"
 requires-python = ">=3.14"
 dependencies = [
     "pytest",
+    "pytest-bdd>=8.1.0",
     "loguru",
     "requests>=2.34.2",
     "selenium==4.52.0",
@@ -22,6 +23,13 @@ dependencies = [
     "behave>=1.3.3",
     "allure-behave>=2.16.2",
     "pytest-cov>=7.1.0",
+]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = "-ra"
+markers = [
+    "frontend: browser-based tests requiring the Angular app and a Chrome-compatible browser",
 ]
 
 [build-system]
