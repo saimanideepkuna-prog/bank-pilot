@@ -62,14 +62,15 @@ describe('LoanJourneyComponent', () => {
     expect(el().textContent).toContain('Sign out');
   });
 
-  it('renders the stepper with all four steps', () => {
+  it('renders the stepper with all five steps', () => {
     const steps = el().querySelectorAll('.bp-step');
-    expect(steps.length).toBe(4);
+    expect(steps.length).toBe(5);
 
     expect(steps[0].textContent).toContain('Onboard');
     expect(steps[1].textContent).toContain('Guidance');
     expect(steps[2].textContent).toContain('Apply');
     expect(steps[3].textContent).toContain('Documents');
+    expect(steps[4].textContent).toContain('Submit');
   });
 
   it('marks the current step in the stepper', () => {
@@ -106,6 +107,13 @@ describe('LoanJourneyComponent', () => {
     fixture.detectChanges();
 
     expect(el().querySelector('app-documents-step')).toBeTruthy();
+  });
+
+  it('shows submit step when currentStep is 5', () => {
+    store.currentStep.set(5);
+    fixture.detectChanges();
+
+    expect(el().querySelector('app-submit-step')).toBeTruthy();
   });
 
   it('marks completed steps with checkmark', () => {
@@ -249,7 +257,7 @@ describe('LoanJourneyComponent', () => {
 
   it('exposes JOURNEY_STEPS for template iteration', () => {
     expect(component.steps).toEqual(JOURNEY_STEPS);
-    expect(component.steps.length).toBe(4);
+    expect(component.steps.length).toBe(5);
   });
 
   it('renders step hints in the stepper on medium and larger screens', () => {
@@ -257,6 +265,7 @@ describe('LoanJourneyComponent', () => {
     expect(el().textContent).toContain('Describe your need');
     expect(el().textContent).toContain('Create application');
     expect(el().textContent).toContain('Upload documents');
+    expect(el().textContent).toContain('Final submission');
   });
 
   it('calls store.goTo when a step button is clicked', () => {
@@ -287,5 +296,154 @@ describe('LoanJourneyComponent', () => {
     expect(stepNumbers).toContain('2');
     expect(stepNumbers).toContain('3');
     expect(stepNumbers).toContain('4');
+    expect(stepNumbers).toContain('5');
+  });
+
+  describe('submission flow integration', () => {
+    it('should allow navigation to submit step when documents are complete', () => {
+      store.profile.set({
+        profileId: 'p1',
+        profileType: 'INDIVIDUAL',
+        name: 'Priya',
+        email: 'p@example.com',
+        phone: '+919876543210',
+        tier: 'STANDARD',
+        createdAt: '2026-12-07T10:15:30Z',
+      });
+      store.analysis.set({
+        suggestedCategory: 'PERSONAL',
+        suggestedProduct: { productId: 'PL-001', name: 'Personal Loan', category: 'PERSONAL' },
+        requiredDocuments: ['ID_PROOF'],
+        eligibility: 'LIKELY_ELIGIBLE',
+        reasons: [],
+      });
+      store.application.set({
+        applicationId: 'app-123',
+        profileId: 'p1',
+        productId: 'PL-001',
+        requestedAmount: 500000,
+        tenureMonths: 36,
+        status: 'DRAFT',
+        loanAccountNumber: null,
+        requiredDocuments: ['ID_PROOF'],
+        createdAt: '2026-12-07T10:15:30Z',
+      });
+      store.status.set({
+        applicationId: 'app-123',
+        status: 'DRAFT',
+        priority: 'NORMAL',
+        documents: [],
+        pendingItems: [],
+        nextStep: 'Submit your application',
+        updatedAt: '2026-12-07T12:00:00Z',
+      });
+      fixture.detectChanges();
+
+      expect(store.reachableStep()).toBe(5);
+
+      const stepButtons = el().querySelectorAll('.bp-step-button') as NodeListOf<HTMLButtonElement>;
+      expect(stepButtons[4].disabled).toBeFalse();
+    });
+
+    it('should block navigation to submit step when documents are pending', () => {
+      store.profile.set({
+        profileId: 'p1',
+        profileType: 'INDIVIDUAL',
+        name: 'Priya',
+        email: 'p@example.com',
+        phone: '+919876543210',
+        tier: 'STANDARD',
+        createdAt: '2026-12-07T10:15:30Z',
+      });
+      store.application.set({
+        applicationId: 'app-123',
+        profileId: 'p1',
+        productId: 'PL-001',
+        requestedAmount: 500000,
+        tenureMonths: 36,
+        status: 'DRAFT',
+        loanAccountNumber: null,
+        requiredDocuments: ['ID_PROOF'],
+        createdAt: '2026-12-07T10:15:30Z',
+      });
+      store.status.set({
+        applicationId: 'app-123',
+        status: 'DRAFT',
+        priority: 'NORMAL',
+        documents: [],
+        pendingItems: ['Upload ID proof'],
+        nextStep: 'Upload required documents',
+        updatedAt: '2026-12-07T12:00:00Z',
+      });
+      fixture.detectChanges();
+
+      expect(store.reachableStep()).toBe(4);
+
+      const stepButtons = el().querySelectorAll('.bp-step-button') as NodeListOf<HTMLButtonElement>;
+      expect(stepButtons[4].disabled).toBeTrue();
+    });
+
+    it('should mark step 5 complete when application is submitted', () => {
+      store.application.set({
+        applicationId: 'app-123',
+        profileId: 'p1',
+        productId: 'PL-001',
+        requestedAmount: 500000,
+        tenureMonths: 36,
+        status: 'SUBMITTED',
+        loanAccountNumber: null,
+        requiredDocuments: ['ID_PROOF'],
+        createdAt: '2026-12-07T10:15:30Z',
+      });
+      fixture.detectChanges();
+
+      expect(store.isComplete(5)).toBeTrue();
+
+      const step5 = el().querySelectorAll('.bp-step')[4];
+      expect(step5.classList.contains('is-complete')).toBeTrue();
+    });
+
+    it('should not mark step 5 complete when application is still DRAFT', () => {
+      store.application.set({
+        applicationId: 'app-123',
+        profileId: 'p1',
+        productId: 'PL-001',
+        requestedAmount: 500000,
+        tenureMonths: 36,
+        status: 'DRAFT',
+        loanAccountNumber: null,
+        requiredDocuments: ['ID_PROOF'],
+        createdAt: '2026-12-07T10:15:30Z',
+      });
+      fixture.detectChanges();
+
+      expect(store.isComplete(5)).toBeFalse();
+    });
+
+    it('should mark step 4 complete when all documents uploaded', () => {
+      store.application.set({
+        applicationId: 'app-123',
+        profileId: 'p1',
+        productId: 'PL-001',
+        requestedAmount: 500000,
+        tenureMonths: 36,
+        status: 'DRAFT',
+        loanAccountNumber: null,
+        requiredDocuments: ['ID_PROOF'],
+        createdAt: '2026-12-07T10:15:30Z',
+      });
+      store.status.set({
+        applicationId: 'app-123',
+        status: 'DRAFT',
+        priority: 'NORMAL',
+        documents: [],
+        pendingItems: [],
+        nextStep: 'Submit your application',
+        updatedAt: '2026-12-07T12:00:00Z',
+      });
+      fixture.detectChanges();
+
+      expect(store.isComplete(4)).toBeTrue();
+    });
   });
 });

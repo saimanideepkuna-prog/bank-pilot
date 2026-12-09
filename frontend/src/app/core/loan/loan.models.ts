@@ -149,3 +149,34 @@ export const VALIDATION_LABELS: Record<ValidationStatus, string> = {
   INVALID: 'Invalid',
   NEEDS_REVIEW: 'Needs review',
 };
+
+/** Notification types from docs/api/03-notification-status-api.yaml */
+export type NotificationType = 'EMI_REMINDER' | 'KYC_RENEWAL' | 'DOCUMENT_REQUEST' | 'STATUS_UPDATE' | 'URGENT_ALERT';
+
+/** Notification model from docs/api/03-notification-status-api.yaml */
+export interface Notification {
+  notificationId: string;
+  profileId: string;
+  type: NotificationType;
+  title: string;
+  message: string;
+  applicationId: string | null;
+  read: boolean;
+  createdAt: string;
+}
+
+export const NOTIFICATION_TYPE_LABELS: Record<NotificationType, string> = {
+  EMI_REMINDER: 'EMI Reminder',
+  KYC_RENEWAL: 'KYC Renewal',
+  DOCUMENT_REQUEST: 'Document Request',
+  STATUS_UPDATE: 'Status Update',
+  URGENT_ALERT: 'Urgent Alert',
+};
+
+export const NOTIFICATION_TYPE_ICONS: Record<NotificationType, string> = {
+  EMI_REMINDER: '💰',
+  KYC_RENEWAL: '📋',
+  DOCUMENT_REQUEST: '📄',
+  STATUS_UPDATE: '📢',
+  URGENT_ALERT: '⚠️',
+};

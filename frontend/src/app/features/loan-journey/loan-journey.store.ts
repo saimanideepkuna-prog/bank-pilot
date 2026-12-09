@@ -8,13 +8,14 @@ import {
   Profile,
 } from '../../core/loan/loan.models';
 
-export type JourneyStep = 1 | 2 | 3 | 4;
+export type JourneyStep = 1 | 2 | 3 | 4 | 5;
 
 export const JOURNEY_STEPS: readonly { step: JourneyStep; label: string; hint: string }[] = [
   { step: 1, label: 'Onboard', hint: 'Your profile' },
   { step: 2, label: 'Guidance', hint: 'Describe your need' },
   { step: 3, label: 'Apply', hint: 'Create application' },
   { step: 4, label: 'Documents', hint: 'Upload documents' },
+  { step: 5, label: 'Submit', hint: 'Final submission' },
 ];
 
 /** What the customer typed on the guidance step; the apply step uses it as defaults. */
@@ -37,7 +38,10 @@ export class LoanJourneyStore {
 
   /** Steps the customer may open: a step opens once the one before it has produced its result. */
   readonly reachableStep = computed<JourneyStep>(() => {
-    if (this.application()) return 4;
+    const app = this.application();
+    const status = this.status();
+    if (app && status && status.pendingItems.length === 0) return 5;
+    if (app) return 4;
     if (this.analysis()) return 3;
     if (this.profile()) return 2;
     return 1;
@@ -57,6 +61,10 @@ export class LoanJourneyStore {
         const status = this.status();
         return app !== null && status !== null && status.pendingItems.length === 0;
       }
+      case 5: {
+        const app = this.application();
+        return app !== null && app.status === 'SUBMITTED';
+      }
     }
   }
 
@@ -71,7 +79,7 @@ export class LoanJourneyStore {
   }
 
   next(): void {
-    const target = Math.min(this.currentStep() + 1, 4) as JourneyStep;
+    const target = Math.min(this.currentStep() + 1, 5) as JourneyStep;
     this.goTo(target);
   }
 

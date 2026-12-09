@@ -1,196 +1,203 @@
-# Implementation Plan: Complete KAN-14 to KAN-17 Testing & Acceptance Criteria
-
-**Branch**: `feature/frontend-02-loan-application`  
-**Base Branch**: `frontend-impl-base`  
-**Area**: frontend
+# Implementation Plan: Final Document Upload and Application Submission (Flow Act 6)
 
 ## Overview
+Implement the final step of the loan application journey (act 6) where a customer uploads their last required document and submits a DRAFT application for bank review. This is a **frontend-only feature** that calls existing backend APIs.
 
-Complete the testing and acceptance criteria validation for the loan journey frontend stories (KAN-14 through KAN-17). All components are implemented but missing test coverage. Current branch coverage is 76.37%, below the 80% requirement.
+---
 
-## Requirements Summary
+## Task Table
 
-### KAN-14: Onboard - Sign up, sign in, customer profile (Act 1)
-- Sign-up with validation (name, email, phone, username ≥4, password 8-72 bytes)
-- Sign-in with credentials
-- Profile view (name, email, phone, profile type, tier)
-- MFA demo step (client-side)
-- API key in x-api-key header for authenticated calls
-- Error handling: 400 (bad input), 401 (invalid credentials), 409 (username taken)
-- Bank employee without profile sees clear message
+| ID | Title | Area | Priority | Depends On | Status |
+|----|-------|------|----------|------------|--------|
+| T-01 | Add submitApplication method to LoanApiService | frontend/src/app/core/loan | High | - | Ready |
+| T-02 | Create submission step component with document status display | frontend/src/app/features/loan-journey | High | T-01 | Blocked (waiting on T-01) |
+| T-03 | Implement application submission with conflict handling | frontend/src/app/features/loan-journey | High | T-01, T-02 | Blocked (waiting on T-01, T-02) |
+| T-04 | Add duplicate submission prevention | frontend/src/app/features/loan-journey | High | T-03 | Blocked (waiting on T-03) |
+| T-05 | Create tracking view component and route | frontend/src/app/features/tracking | High | - | Ready |
+| T-06 | Implement navigation to tracking view after successful submission | frontend/src/app/features/loan-journey | High | T-03, T-05 | Blocked (waiting on T-03, T-05) |
+| T-07 | Update loan journey store for submission step | frontend/src/app/features/loan-journey | Medium | T-02 | Blocked (waiting on T-02) |
+| T-08 | Add step 5 (Submit) to loan journey stepper | frontend/src/app/features/loan-journey | Medium | T-02, T-07 | Blocked (waiting on T-02, T-07) |
+| T-09 | Write unit tests for submitApplication API method | frontend/src/app/core/loan | High | T-01 | Blocked (waiting on T-01) |
+| T-10 | Write unit tests for submission step component | frontend/src/app/features/loan-journey | High | T-02, T-03, T-04 | Blocked (waiting on T-02, T-03, T-04) |
+| T-11 | Write integration tests for submission flow | frontend/src/app/features/loan-journey | High | T-08 | Blocked (waiting on T-08) |
+| T-12 | Verify build passes and coverage ≥80% | frontend | High | T-09, T-10, T-11 | Blocked (waiting on T-09, T-10, T-11) |
 
-### KAN-15: Get Guidance - Describe need, see suggested loan (Act 2)
-- Input: need description (required, ≤2000 chars), optional monthly income and amount
-- Output: suggested product, required documents, eligibility, estimated offer, reasons
-- Loading state during request
-- Form validation (empty description, non-positive numbers blocked)
-- Error handling: 400 (server validation), network failures
-- Not-eligible result shown clearly with reasons
-- Product carries forward to next step
+---
 
-### KAN-16: Apply - Create draft loan application (Act 3)
-- Pre-filled from guidance: product, amount, tenure, purpose
-- Amount validation: positive, within product min/max range
-- Tenure: whole positive number of months
-- Purpose: optional, ≤255 chars
-- Result: DRAFT application with ID and required documents
-- Error handling: 400 (validation), 404 (profile/product not found)
-- Double-click protection
+## Dependency Notes
 
-### KAN-17: Documents - Upload documents, see validation (Act 4)
-- Lists required documents with state: not uploaded or validation status
-- Upload with documentType and file (multipart form data)
-- File validation: required, ≤10 MB
-- Status refresh after each upload: pending, valid, invalid, needs review
-- Shows issues for flagged documents, pending items
-- Error handling: 400 (bad request), 404 (application not found), 413 (file too large)
-- Disabled button while request runs
+### Why T-02 depends on T-01
+The submission step component needs the `submitApplication` method from the API service to call POST /loan-applications/{applicationId}/submit.
 
-## Tasks
+### Why T-03 depends on T-01 and T-02
+Application submission logic (calling the submit API and handling 409 conflicts) must be implemented in the component created in T-02, using the API method from T-01.
 
-### Task 1: Create onboard-step.component.spec.ts [Area: frontend] [Priority: High]
-**Status**: Not Started  
-**Depends on**: None  
-**Files**: `frontend/src/app/features/loan-journey/onboard-step.component.spec.ts`
+### Why T-04 depends on T-03
+Duplicate submission prevention builds on the basic submission logic from T-03 by adding button disable state and request-in-flight tracking.
 
-Create comprehensive tests for OnboardStepComponent covering:
-- **Positive**: Profile loads successfully, displays all fields, continue button navigates
-- **Negative**: 401 ends session, 404 shows error, network failure shows retry
-- **Edge cases**: Bank employee without profile sees message, loading state, retry after error
-- Target: ≥80% branch coverage for this component
+### Why T-06 depends on T-03 and T-05
+Navigation to tracking view can only be implemented once both the tracking view exists (T-05) and the submission success path is implemented (T-03).
 
-### Task 2: Create guidance-step.component.spec.ts [Area: frontend] [Priority: High]
-**Status**: Not Started  
-**Depends on**: None  
-**Files**: `frontend/src/app/features/loan-journey/guidance-step.component.spec.ts`
+### Why T-07 depends on T-02
+The store update to track submission state (whether application is submitted) depends on the submission step component structure from T-02.
 
-Create comprehensive tests for GuidanceStepComponent covering:
-- **Positive**: Valid submission, result display (product, documents, eligibility, offer, reasons), product carries forward
-- **Negative**: Empty description blocked, non-positive income/amount blocked, 400 error shown
-- **Edge cases**: Not-eligible result, network failure, loading state, edit and resubmit
-- Target: ≥80% branch coverage for this component
+### Why T-08 depends on T-02 and T-07
+Adding step 5 to the stepper requires the component (T-02) and the store logic (T-07) to manage navigation to and completion of that step.
 
-### Task 3: Create loan-journey.component.spec.ts [Area: frontend] [Priority: Medium]
-**Status**: Not Started  
-**Depends on**: None  
-**Files**: `frontend/src/app/features/loan-journey/loan-journey.component.spec.ts`
+### Why T-09 depends on T-01
+Unit tests for the submitApplication method can only be written after the method exists.
 
-Create tests for LoanJourneyComponent covering:
-- **Positive**: Renders correctly, stepper shows current step, navigation between steps
-- **Negative**: N/A (wrapper component)
-- **Edge cases**: Start over resets journey, sign out navigates away, back to home link
-- Target: ≥80% branch coverage for this component
+### Why T-10 depends on T-02, T-03, and T-04
+Component tests require the component structure (T-02), submission logic (T-03), and duplicate prevention (T-04) to be in place.
 
-### Task 4: Create home.component.spec.ts [Area: frontend] [Priority: Medium]
-**Status**: Not Started  
-**Depends on**: None  
-**Files**: `frontend/src/app/features/home/home.component.spec.ts`
+### Why T-11 depends on T-08
+Integration tests for the full submission flow require the journey to include the submission step (T-08).
 
-Create tests for HomeComponent covering:
-- **Positive**: Renders authenticated landing page, navigation to loan journey works
-- **Negative**: N/A
-- **Edge cases**: Sign out works, displays user info correctly
-- Target: ≥80% branch coverage for this component
+### Why T-12 depends on T-09, T-10, and T-11
+Final verification can only happen once all test suites are complete.
 
-### Task 5: Increase branch coverage in existing specs [Area: frontend] [Priority: High]
-**Status**: Not Started  
-**Depends on**: Task 1, 2, 3, 4  
+---
+
+## Blocked Tasks
+
+**None currently blocked on backend work.** All required APIs exist in the backend:
+- GET /loan-applications/{applicationId}/status (implemented)
+- POST /loan-applications/{applicationId}/documents (implemented)
+- POST /loan-applications/{applicationId}/submit (implemented)
+
+All tasks are either Ready or blocked only on other frontend tasks.
+
+---
+
+## Implementation Details by Task
+
+### T-01: Add submitApplication method to LoanApiService
+**File**: `frontend/src/app/core/loan/loan-api.service.ts`
+- Add method: `submitApplication(applicationId: string): Observable<LoanApplication>`
+- Calls POST /loan-applications/{applicationId}/submit
+- Returns updated LoanApplication with status = SUBMITTED
+
+### T-02: Create submission step component with document status display
+**File**: `frontend/src/app/features/loan-journey/submit-step.component.ts`
+- Display pending documents from GET /loan-applications/{applicationId}/status (FR-1, AC-2)
+- Show "ready to submit" state when pendingItems.length === 0
+- Show warning when documents are still missing
+- Reuse document upload component pattern from documents-step.component.ts if needed (Q-5)
+- Bootstrap 5.3 styling for consistency (NFR-2)
+
+### T-03: Implement application submission with conflict handling
+**File**: `frontend/src/app/features/loan-journey/submit-step.component.ts`
+- Submit button calls submitApplication API (FR-3, AC-1)
+- Handle 200 success: show SUBMITTED status
+- Handle 409 DOCUMENTS_MISSING: display error, list missing documents, show navigation back to documents step (FR-4, AC-3)
+- Handle 409 APPLICATION_NOT_DRAFT: display error, refresh application status (FR-5, AC-4)
+- Clear loading state feedback (NFR-2)
+
+### T-04: Add duplicate submission prevention
+**File**: `frontend/src/app/features/loan-journey/submit-step.component.ts`
+- Disable Submit button during API request (FR-6, AC-5)
+- Use signal to track submitting state
+- Prevent multiple rapid clicks
+
+### T-05: Create tracking view component and route
 **Files**: 
-- `frontend/src/app/features/signup/signup.component.spec.ts`
-- `frontend/src/app/features/login/login.component.spec.ts`
-- `frontend/src/app/features/loan-journey/apply-step.component.spec.ts`
-- `frontend/src/app/features/loan-journey/documents-step.component.spec.ts`
+- `frontend/src/app/features/tracking/tracking.component.ts`
+- `frontend/src/app/app.routes.ts`
+- Display application status after submission (flow act 9)
+- Route path TBD (Q-1) - suggest `/tracking/:applicationId`
+- Show status, pending items, next steps from status API
 
-Review coverage report and add missing test cases to reach ≥80% branch coverage:
-- Identify uncovered branches in coverage report
-- Add tests for error paths, edge cases, conditional branches
-- Focus on user type changes in signup, error messages, loading states
-- Target: Overall branch coverage ≥80%
+### T-06: Implement navigation to tracking view after successful submission
+**File**: `frontend/src/app/features/loan-journey/submit-step.component.ts`
+- After successful submission (200 response), navigate to tracking view (FR-7, AC-6)
+- Use Angular Router to navigate to route created in T-05
+- Include applicationId in route parameters
 
-### Task 6: Validate acceptance criteria for KAN-14 [Area: frontend] [Priority: High]
-**Status**: Not Started  
-**Depends on**: Task 1, 5  
-**Files**: Manual verification
+### T-07: Update loan journey store for submission step
+**File**: `frontend/src/app/features/loan-journey/loan-journey.store.ts`
+- Extend JourneyStep type to include step 5
+- Update JOURNEY_STEPS array to include { step: 5, label: 'Submit', hint: 'Final submission' }
+- Update reachableStep computed to allow step 5 when documents are complete
+- Update isComplete logic for step 4 and add logic for step 5
 
-Verify each acceptance criterion:
-1. ✓ Sign-up validation (username ≥4, password 8-72 bytes, userType CUSTOMER)
-2. ✓ Invalid input caught on form, 400 message shown
-3. ✓ 409 USERNAME_TAKEN shows clear message
-4. ✓ Sign-in with valid credentials, 401 INVALID_CREDENTIALS shows error
-5. ✓ x-api-key header on all authenticated calls, 401 ends session
-6. ✓ Authenticated pages blocked without session, sign-out clears session
-7. ✓ Bank employee without profile sees clear message
-8. ✓ MFA demo step required before session starts
+### T-08: Add step 5 (Submit) to loan journey stepper
+**Files**:
+- `frontend/src/app/features/loan-journey/loan-journey.component.ts`
+- `frontend/src/app/features/loan-journey/loan-journey.component.ts` (template)
+- Import SubmitStepComponent
+- Add @case (5) in template switch to render SubmitStepComponent
+- Stepper automatically updates via store changes from T-07
 
-### Task 7: Validate acceptance criteria for KAN-15 [Area: frontend] [Priority: High]
-**Status**: Not Started  
-**Depends on**: Task 2, 5  
-**Files**: Manual verification
+### T-09: Write unit tests for submitApplication API method
+**File**: `frontend/src/app/core/loan/loan-api.service.spec.ts`
+- Test successful submission (200)
+- Test 409 DOCUMENTS_MISSING
+- Test 409 APPLICATION_NOT_DRAFT
+- Test 404 NOT_FOUND
+- Verify correct endpoint and HTTP method
 
-Verify each acceptance criterion:
-1. ✓ Need description (required, ≤2000 chars), optional income/amount (positive, rupees)
-2. ✓ Result shows product, documents, eligibility, offer, reasons
-3. ✓ Not-eligible shown clearly with reasons, can edit and reanalyze
-4. ✓ Empty description, non-positive number blocked, 400 message shown
-5. ✓ Loading state, button disabled, network failure shows retry
-6. ✓ Suggested product carries forward to next step
+### T-10: Write unit tests for submission step component
+**File**: `frontend/src/app/features/loan-journey/submit-step.component.spec.ts`
+- Test pending documents display
+- Test submit action with success
+- Test 409 DOCUMENTS_MISSING handling and error display
+- Test 409 APPLICATION_NOT_DRAFT handling
+- Test duplicate submission prevention (button disabled during request)
+- Test navigation to tracking view on success
+- Achieve ≥80% coverage (NFR-3)
 
-### Task 8: Validate acceptance criteria for KAN-16 [Area: frontend] [Priority: High]
-**Status**: Not Started  
-**Depends on**: Task 5  
-**Files**: Manual verification
+### T-11: Write integration tests for submission flow
+**File**: `frontend/src/app/features/loan-journey/loan-journey.component.spec.ts`
+- Test navigation from documents step to submit step
+- Test full journey flow including submission
+- Test stepper state updates
+- Verify step 5 completion logic
 
-Verify each acceptance criterion:
-1. ✓ Pre-filled from guidance: product, amount, tenure, purpose
-2. ✓ Amount validation: positive, within product min/max, shown before submit
-3. ✓ Valid submit creates DRAFT with ID, documents, clear note
-4. ✓ 400 and 404 show messages on form
-5. ✓ Double-click protection, cannot continue without application
+### T-12: Verify build passes and coverage ≥80%
+- Run `npm run build` - must pass (NFR-4)
+- Run test suite - must achieve ≥80% coverage (NFR-3)
+- Fix any failing tests or coverage gaps
+- Document any known limitations for PR description
 
-### Task 9: Validate acceptance criteria for KAN-17 [Area: frontend] [Priority: High]
-**Status**: Not Started  
-**Depends on**: Task 5  
-**Files**: Manual verification
+---
 
-Verify each acceptance criterion:
-1. ✓ Lists required documents with state
-2. ✓ File validation: required, ≤10 MB, multipart with documentType and file
-3. ✓ Status refreshes after upload: validation status, issues, pending items
-4. ✓ 400, 404, 413 show clear messages, page keeps other uploads
-5. ✓ Upload button disabled while request runs
+## Open Questions Resolution Plan
 
-### Task 10: Final validation and commit [Area: frontend] [Priority: High]
-**Status**: Not Started  
-**Depends on**: Task 5, 6, 7, 8, 9  
-**Files**: All test files
+**Q-1**: Exact route/path for tracking view (flow act 9)
+- **Resolution**: Implement as `/tracking/:applicationId` in T-05
 
-Run final validation:
-1. `npm run build` - must pass with no errors
-2. `npx ng test --watch=false --browsers=ChromeHeadless --code-coverage`
-   - All tests pass
-   - Statement coverage ≥80%
-   - Branch coverage ≥80%
-   - Line coverage ≥80%
-3. Commit changes with message: "Complete testing and acceptance criteria for KAN-14 to KAN-17"
+**Q-2**: Pending documents display format (inline warning/info box vs modal)
+- **Resolution**: Use inline alert box (Bootstrap alert component) in T-02, consistent with documents-step.component.ts pattern
 
-## Coverage Target
+**Q-3**: "Way back to upload step" implementation (navigation button, breadcrumb, or inline upload)
+- **Resolution**: Use journey stepper navigation (call `store.goTo(4)` to return to documents step) in T-03
 
-**Current**: 88.2% statements, **76.37% branches**, 87.5% functions, 90.37% lines  
-**Target**: ≥80% for statements, **branches**, functions, and lines
+**Q-4**: Confirmation message after submission
+- **Resolution**: Show success alert with SUBMITTED status before navigation in T-03
 
-## Definition of Done
+**Q-5**: Reuse existing upload component from act 4 or create new simplified component
+- **Resolution**: Create new simplified component in T-02; submit step focuses on status display and submission, not upload
 
-- ✅ All 4 missing test files created with positive, negative, edge cases
-- ✅ Branch coverage ≥80% (currently 76.37%)
-- ✅ All acceptance criteria validated for KAN-14, KAN-15, KAN-16, KAN-17
-- ✅ `npm run build` passes
-- ✅ `npx ng test --watch=false --browsers=ChromeHeadless --code-coverage` passes
-- ✅ Changes committed to `feature/frontend-02-loan-application`
+**Q-6**: UI distinction between "ready to submit" vs "still missing documents"
+- **Resolution**: Use Bootstrap success alert when pendingItems.length === 0, warning alert otherwise, in T-02
+
+---
+
+## Acceptance Criteria Mapping
+
+- **AC-1**: Submit action calls POST /loan-applications/{applicationId}/submit; on success shows SUBMITTED status → T-03
+- **AC-2**: Pending items from status API shown beside Submit → T-02
+- **AC-3**: 409 DOCUMENTS_MISSING shows message and missing documents with way back to upload → T-03
+- **AC-4**: 409 APPLICATION_NOT_DRAFT shows message and refreshes status → T-03
+- **AC-5**: Submit disabled during request, no duplicate submissions → T-04
+- **AC-6**: After successful submit, navigate to tracking view → T-06
+
+---
 
 ## Notes
 
-- API contracts: `docs/api/05-auth-api.yaml`, `docs/api/01-customer-profile-api.yaml`, `docs/api/02-loan-application-api.yaml`
-- Journey flow: `docs/flow.md` acts 1-4
-- UI reference: `docs/loan-application.html`
-- Bootstrap 5.3 styling conventions
-- Angular 18 with signals, standalone components, @if/@for control flow
+- All required backend APIs are already implemented and documented in `docs/api/02-loan-application-api.yaml` and `docs/api/03-notification-status-api.yaml`
+- This plan extends the existing 4-step loan journey to include a 5th step for final submission
+- The tracking view (act 9) is scaffolded in this plan but may require additional work beyond this feature's scope
+- Branch from `frontend-impl-base` per NFR-5
+- Use Bootstrap 5.3 styling throughout per NFR-2
