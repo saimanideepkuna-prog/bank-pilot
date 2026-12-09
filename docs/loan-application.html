@@ -1,0 +1,562 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Loan360 AI - Loan application UI walkthrough</title>
+  <style>
+    :root {
+      --primary: #0b3d91; --primary-dark: #082c69; --accent: #f2a900; --page: #eef2f7;
+      --text: #1d2433; --muted: #5b6477; --border: #d3dae6; --ok: #198754; --warn: #ffc107; --bad: #dc3545;
+    }
+    * { box-sizing: border-box; }
+    body { margin: 0; font-family: 'Segoe UI', system-ui, -apple-system, Roboto, Arial, sans-serif; color: var(--text); background: #dfe5ee; }
+    a { color: var(--primary); text-decoration: none; }
+    code { background: #eef2f7; padding: 1px 5px; border-radius: 4px; font-size: .85em; }
+
+    /* Walkthrough shell */
+    .shell { display: grid; grid-template-columns: 270px 1fr; min-height: 100vh; }
+    .toc { background: #fff; border-right: 1px solid var(--border); padding: 1rem; position: sticky; top: 0; height: 100vh; overflow-y: auto; }
+    .toc h1 { font-size: 1.05rem; margin: 0 0 .25rem; color: var(--primary-dark); }
+    .toc p.sub { margin: 0 0 1rem; font-size: .8rem; color: var(--muted); }
+    .toc h2 { font-size: .7rem; text-transform: uppercase; letter-spacing: .06em; color: var(--muted); margin: 1rem 0 .35rem; }
+    .toc button { display: flex; gap: .5rem; width: 100%; text-align: left; border: 0; background: none; padding: .45rem .5rem; border-radius: .4rem; cursor: pointer; font: inherit; font-size: .88rem; color: var(--text); }
+    .toc button:hover { background: var(--page); }
+    .toc button.active { background: var(--primary); color: #fff; }
+    .toc .n { flex: none; width: 1.5rem; height: 1.5rem; border-radius: 50%; background: var(--page); border: 1px solid var(--border); display: inline-flex; align-items: center; justify-content: center; font-size: .72rem; font-weight: 700; color: var(--primary-dark); }
+    .toc button.active .n { background: var(--accent); border-color: var(--accent); color: #000; }
+    .main { padding: 1.25rem 1.5rem 5rem; min-width: 0; }
+    .topbar { display: flex; align-items: center; justify-content: space-between; gap: 1rem; margin-bottom: 1rem; flex-wrap: wrap; }
+    .topbar h2 { margin: 0; font-size: 1.15rem; }
+    .topbar .count { color: var(--muted); font-size: .85rem; }
+    .layout { display: grid; grid-template-columns: minmax(0, 1fr) 300px; gap: 1.25rem; align-items: start; }
+    .note { background: #fff; border-radius: .6rem; padding: 1rem; border-left: 4px solid var(--accent); font-size: .88rem; position: sticky; top: 1rem; }
+    .note h3 { margin: 0 0 .5rem; font-size: .8rem; text-transform: uppercase; letter-spacing: .05em; color: var(--muted); }
+    .note p { margin: 0 0 .75rem; }
+    .api { display: block; margin: 0 0 .4rem; font-family: Consolas, monospace; font-size: .8rem; background: #0f172a; color: #e2e8f0; padding: .35rem .5rem; border-radius: .35rem; word-break: break-all; }
+    .nav { position: fixed; left: 270px; right: 0; bottom: 0; background: #fff; border-top: 1px solid var(--border); padding: .6rem 1.5rem; display: flex; justify-content: space-between; align-items: center; gap: 1rem; z-index: 5; }
+    .nav button { font: inherit; font-weight: 600; padding: .5rem 1.2rem; border-radius: .4rem; border: 1px solid var(--primary); background: var(--primary); color: #fff; cursor: pointer; }
+    .nav button.secondary { background: #fff; color: var(--primary); }
+    .nav button:disabled { opacity: .4; cursor: not-allowed; }
+    .hint { color: var(--muted); font-size: .8rem; }
+
+    /* The mocked application */
+    .app { background: var(--page); border-radius: .6rem; overflow: hidden; box-shadow: 0 8px 30px rgba(11, 61, 145, .15); display: flex; flex-direction: column; min-height: 640px; border: 1px solid var(--border); }
+    .site-header { background: linear-gradient(90deg, var(--primary), var(--primary-dark)); border-bottom: 4px solid var(--accent); padding: .75rem 1.5rem; display: flex; justify-content: space-between; align-items: center; gap: 1rem; }
+    .site-header img { height: 40px; background: #fff; border-radius: 8px; padding: 4px 10px; display: block; }
+    .tagline { color: rgba(255, 255, 255, .8); font-size: .8rem; }
+    .site-footer { background: var(--primary-dark); color: rgba(255, 255, 255, .8); font-size: .85rem; padding: 1rem 1.5rem; display: flex; justify-content: space-between; gap: 1rem; flex-wrap: wrap; }
+    .page { flex: 1; padding: 2rem 1.5rem; }
+    .center { display: flex; justify-content: center; }
+    .card { background: #fff; border-radius: .75rem; box-shadow: 0 10px 30px rgba(11, 61, 145, .08); padding: 2rem; }
+    .card.narrow { width: 100%; max-width: 440px; }
+    h1.t { font-size: 1.5rem; margin: 0 0 .25rem; font-weight: 700; }
+    h2.s { font-size: 1.15rem; margin: 0 0 .25rem; font-weight: 700; }
+    h3.m { font-size: 1rem; margin: 1rem 0 .5rem; }
+    .muted { color: var(--muted); }
+    .small { font-size: .82rem; }
+    label { display: block; font-weight: 600; font-size: .9rem; margin-bottom: .3rem; }
+    .field { margin-bottom: 1rem; }
+    .input, select.input, textarea.input { width: 100%; padding: .5rem .75rem; border: 1px solid var(--border); border-radius: .4rem; font: inherit; background: #fff; color: var(--text); }
+    .input.bad { border-color: var(--bad); }
+    .err { color: var(--bad); font-size: .82rem; margin-top: .25rem; }
+    .help { color: var(--muted); font-size: .8rem; margin-top: .25rem; }
+    .btn { display: inline-block; font: inherit; font-weight: 600; padding: .55rem 1.4rem; border-radius: .4rem; border: 1px solid var(--primary); background: var(--primary); color: #fff; cursor: default; }
+    .btn.block { width: 100%; text-align: center; padding: .65rem; }
+    .btn.out { background: #fff; color: var(--primary); }
+    .btn.sm { padding: .25rem .7rem; font-size: .82rem; font-weight: 500; }
+    .btn.gray { background: #fff; color: var(--muted); border-color: var(--border); }
+    .row { display: flex; gap: 1rem; flex-wrap: wrap; }
+    .row > * { flex: 1 1 200px; }
+    .radios { display: flex; gap: 1.25rem; flex-wrap: wrap; }
+    .radios span { display: inline-flex; gap: .35rem; align-items: center; font-size: .9rem; }
+    .radios i { width: 14px; height: 14px; border-radius: 50%; border: 1px solid #8a94a8; display: inline-block; }
+    .radios i.on { border: 4px solid var(--primary); }
+    .alert { padding: .6rem .9rem; border-radius: .4rem; font-size: .9rem; margin-bottom: 1rem; }
+    .alert.ok { background: #d1e7dd; color: #0f5132; }
+    .alert.warn { background: #fff3cd; color: #664d03; }
+    .alert.info { background: #cff4fc; color: #055160; }
+    .alert.bad { background: #f8d7da; color: #842029; }
+    .alert ul { margin: .3rem 0 0; padding-left: 1.2rem; }
+    .badge { display: inline-block; font-size: .72rem; font-weight: 700; padding: .25em .6em; border-radius: .35rem; color: #fff; background: #6c757d; }
+    .badge.ok { background: var(--ok); } .badge.warn { background: var(--warn); color: #000; } .badge.bad { background: var(--bad); }
+    .badge.light { background: #f8f9fa; color: var(--text); border: 1px solid var(--border); font-weight: 600; }
+    dl.det { display: grid; grid-template-columns: 150px 1fr; gap: .45rem 1rem; margin: 1rem 0; font-size: .92rem; }
+    dl.det dt { color: var(--muted); font-weight: 600; } dl.det dd { margin: 0; word-break: break-word; }
+    .box { background: var(--page); border-radius: .6rem; padding: 1.1rem; margin-bottom: 1rem; }
+    .stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(120px, 1fr)); gap: 1rem; margin: .75rem 0; }
+    .stats .l { font-size: .7rem; text-transform: uppercase; letter-spacing: .04em; color: var(--muted); }
+    .stats .v { font-size: 1.1rem; font-weight: 700; color: var(--primary-dark); }
+    ul.list { list-style: none; margin: 0 0 1rem; padding: 0; border: 1px solid var(--border); border-radius: .5rem; background: #fff; }
+    ul.list li { padding: .6rem .9rem; border-bottom: 1px solid var(--border); display: flex; justify-content: space-between; gap: .5rem; align-items: center; flex-wrap: wrap; font-size: .92rem; }
+    ul.list li:last-child { border-bottom: 0; }
+    ul.list li .issue { flex-basis: 100%; color: var(--bad); font-size: .82rem; }
+    .toolbar { display: flex; justify-content: space-between; align-items: center; gap: .5rem; flex-wrap: wrap; margin-bottom: 1rem; }
+    .toolbar .btns { display: flex; gap: .4rem; }
+
+    /* Stepper */
+    .stepper { display: flex; gap: .5rem; list-style: none; padding: 0; margin: 0 0 1.25rem; }
+    .stepper li { flex: 1 1 0; background: #fff; border: 1px solid var(--border); border-bottom: 3px solid var(--border); border-radius: .5rem; padding: .55rem .75rem; display: flex; gap: .55rem; align-items: center; color: var(--muted); min-width: 0; }
+    .stepper li.locked { opacity: .6; }
+    .stepper li.current { border-bottom-color: var(--accent); box-shadow: 0 4px 14px rgba(11, 61, 145, .12); }
+    .stepper .num { flex: none; width: 1.7rem; height: 1.7rem; border-radius: 50%; background: var(--page); border: 1px solid var(--border); display: inline-flex; align-items: center; justify-content: center; font-weight: 700; font-size: .82rem; }
+    .stepper li.current .num { background: var(--primary); border-color: var(--primary); color: #fff; }
+    .stepper li.done .num { background: var(--ok); border-color: var(--ok); color: #fff; }
+    .stepper b { display: block; color: var(--text); font-size: .92rem; }
+    .stepper small { font-size: .72rem; }
+
+    .screen { display: none; } .screen.active { display: block; }
+    .file { border: 1px solid var(--border); border-radius: .4rem; background: #fff; display: flex; align-items: center; overflow: hidden; font-size: .9rem; }
+    .file span:first-child { background: #e9ecef; padding: .5rem .75rem; border-right: 1px solid var(--border); }
+    .file span:last-child { padding: .5rem .75rem; color: var(--muted); }
+
+    @media (max-width: 1100px) { .layout { grid-template-columns: 1fr; } .note { position: static; } }
+    @media (max-width: 800px) {
+      .shell { grid-template-columns: 1fr; } .toc { position: static; height: auto; } .nav { left: 0; }
+      .stepper small { display: none; } dl.det { grid-template-columns: 1fr; }
+    }
+  </style>
+</head>
+<body>
+<div class="shell">
+  <aside class="toc" aria-label="Screens">
+    <h1>Loan360 AI</h1>
+    <p class="sub">Loan application UI walkthrough: “Priya needs a home renovation loan”</p>
+    <div id="toc"></div>
+  </aside>
+
+  <div class="main">
+    <div class="topbar">
+      <h2 id="screen-title"></h2>
+      <span class="count" id="screen-count"></span>
+    </div>
+
+    <div class="layout">
+      <div class="app" id="app">
+        <header class="site-header">
+          <img src="../frontend/public/loan360-ai-logo.png" alt="Loan360 AI">
+          <span class="tagline">360° Visibility. AI-Powered Lending Intelligence.</span>
+        </header>
+
+        <div class="page">
+
+          <!-- 1. Sign in -->
+          <section class="screen" data-id="login">
+            <div class="center"><div class="card narrow">
+              <h1 class="t">Sign in to Loan360 AI</h1>
+              <p class="muted">Access your loans, applications and bank officer bookings.</p>
+              <div class="field"><label>Username</label><input class="input" value="priya.sharma" readonly></div>
+              <div class="field"><label>Password</label><input class="input" type="password" value="••••••••••••" readonly></div>
+              <span class="btn block">Sign in</span>
+              <p class="muted" style="text-align:center;margin:1.25rem 0 0">New to Loan360 AI? <a href="#signup" data-go="signup"><b>Create an account</b></a></p>
+            </div></div>
+          </section>
+
+          <!-- 2. Sign up -->
+          <section class="screen" data-id="signup">
+            <div class="center"><div class="card" style="width:100%;max-width:640px">
+              <h1 class="t">Create your Loan360 AI account</h1>
+              <p class="muted">Sign up to apply for loans, upload documents and book officer consultations.</p>
+              <div class="field"><label>I am a</label><div class="radios"><span><i class="on"></i>Customer</span><span><i></i>Bank employee</span></div></div>
+              <div class="field"><label>Profile type</label><div class="radios"><span><i class="on"></i>Individual</span><span><i></i>Joint account holder</span><span><i></i>Small business</span></div></div>
+              <div class="row">
+                <div class="field"><label>Full name</label><input class="input" value="Priya Sharma" readonly></div>
+                <div class="field"><label>Email</label><input class="input" value="priya.sharma@example.com" readonly></div>
+              </div>
+              <div class="row">
+                <div class="field"><label>Phone number</label><input class="input" value="+919876543210" readonly><div class="help">International format, starting with + and the country code.</div></div>
+                <div class="field"><label>Username</label><input class="input" value="priya.sharma" readonly><div class="help">At least 4 characters. Usernames are case-sensitive.</div></div>
+              </div>
+              <div class="field"><label>Password</label><input class="input" type="password" value="••••••••••••" readonly><div class="help">At least 8 characters, up to 72 bytes.</div></div>
+              <span class="btn block">Create account</span>
+              <p class="muted" style="text-align:center;margin:1.25rem 0 0">Already have an account? <a href="#login" data-go="login"><b>Sign in</b></a></p>
+            </div></div>
+          </section>
+
+          <!-- 3. MFA -->
+          <section class="screen" data-id="mfa">
+            <div class="center"><div class="card narrow">
+              <h1 class="t">Create your Loan360 AI account</h1>
+              <h2 class="s" style="margin-top:1rem">Two-step verification</h2>
+              <p class="muted">Enter the 6-digit code to finish signing in.</p>
+              <div class="alert info">Demo only: no SMS or email is sent. Your code is <b>796186</b>.</div>
+              <div class="field"><label>Verification code</label><input class="input" value="796186" readonly></div>
+              <span class="btn block">Verify and continue</span>
+              <p style="margin:1rem 0 0"><a href="#mfa" data-noop>Resend code</a></p>
+            </div></div>
+          </section>
+
+          <!-- 4. Home -->
+          <section class="screen" data-id="home">
+            <div class="card">
+              <h1 class="t">Welcome, priya.sharma</h1>
+              <p class="muted">You are signed in as a customer.</p>
+              <p>Profile type: <b>Individual</b></p>
+              <div class="row" style="flex-wrap:nowrap;gap:.5rem;margin-top:1rem">
+                <a href="#onboard" data-go="onboard" class="btn" style="flex:none">Apply for a loan</a>
+                <span class="btn out" style="flex:none">Sign out</span>
+              </div>
+            </div>
+          </section>
+
+          <!-- Journey screens share a title row + stepper (built by JS) -->
+          <section class="screen journey" data-id="onboard" data-step="1">
+            <div class="toolbar"><h1 class="t" style="margin:0">Apply for a loan</h1><div class="btns"><span class="btn out sm">Back to home</span><span class="btn out sm">Start over</span><span class="btn out sm">Sign out</span></div></div>
+            <div class="stepper-slot"></div>
+            <div class="card">
+              <h2 class="s">Welcome aboard</h2>
+              <p class="muted">Your Loan360 AI account is ready. Here is the profile your application will use.</p>
+              <dl class="det">
+                <dt>Name</dt><dd>Priya Sharma</dd>
+                <dt>Email</dt><dd>priya.sharma@example.com</dd>
+                <dt>Phone</dt><dd>+919876543210</dd>
+                <dt>Profile type</dt><dd>Individual</dd>
+                <dt>Customer tier</dt><dd><span class="badge">Standard</span></dd>
+                <dt>Profile ID</dt><dd><code>690bc3e4-9961-4b0c-8846-19729e4d1c42</code></dd>
+                <dt>API key</dt><dd>Issued for this session (sent as <code>x-api-key</code> on every request)</dd>
+              </dl>
+              <a href="#guidance" data-go="guidance" class="btn">Continue to guidance</a>
+            </div>
+          </section>
+
+          <section class="screen journey" data-id="guidance" data-step="2">
+            <div class="toolbar"><h1 class="t" style="margin:0">Apply for a loan</h1><div class="btns"><span class="btn out sm">Back to home</span><span class="btn out sm">Start over</span><span class="btn out sm">Sign out</span></div></div>
+            <div class="stepper-slot"></div>
+            <div class="card">
+              <h2 class="s">Tell us what you need</h2>
+              <p class="muted">Describe your need in your own words. We suggest a loan product, the documents you will need and how likely you are to be eligible.</p>
+              <div class="field"><label>Describe your need</label><textarea class="input" rows="3" readonly>I need funds for a home renovation</textarea></div>
+              <div class="row">
+                <div class="field"><label>Monthly income (optional)</label>                <input class="input" value="Rs. 85,000" readonly></div>
+                                <div class="field"><label>Amount you need (optional)</label><input class="input" value="Rs. 8,00,000" readonly></div>
+              </div>
+              <div style="display:flex;gap:.5rem;flex-wrap:wrap">
+                <a href="#guidance-result" data-go="guidance-result" class="btn">Get guidance</a>
+                <span class="btn gray">Use Priya’s example</span>
+              </div>
+            </div>
+          </section>
+
+          <section class="screen journey" data-id="guidance-result" data-step="2">
+            <div class="toolbar"><h1 class="t" style="margin:0">Apply for a loan</h1><div class="btns"><span class="btn out sm">Back to home</span><span class="btn out sm">Start over</span><span class="btn out sm">Sign out</span></div></div>
+            <div class="stepper-slot"></div>
+            <div class="card">
+              <h2 class="s">Tell us what you need</h2>
+              <p class="muted small">I need funds for a home renovation · income Rs. 85,000 · amount Rs. 8,00,000</p>
+              <div class="box">
+                <h3 class="m" style="margin-top:0;color:var(--muted);text-transform:uppercase;font-size:.78rem">Our suggestion</h3>
+                <div style="display:flex;gap:.5rem;align-items:center;flex-wrap:wrap">
+                  <b style="font-size:1.1rem">BankPilot Personal Loan</b><span class="badge light">Personal loan</span><span class="badge ok">Likely eligible</span>
+                </div>
+                <div class="stats">
+                  <div><div class="l">Offer amount</div>                  <div class="v">Rs. 8,00,000</div></div>
+                  <div><div class="l">Interest rate</div><div class="v">10.5% p.a.</div></div>
+                  <div><div class="l">Tenure</div><div class="v">36 months</div></div>
+                  <div><div class="l">Estimated EMI</div><div class="v">Rs. 26,002</div></div>
+                </div>
+                <h3 class="m">Why this suggestion</h3>
+                <ul>
+                  <li>Need described as renovation or personal spending maps to a personal loan without collateral.</li>
+                  <li>Monthly income of 85000 exceeds product minimum of 25000.</li>
+                  <li>Requested amount of 800000 is within the product range of 50000 to 2000000.</li>
+                </ul>
+                <h3 class="m">Documents you will need</h3>
+                <span class="badge light">ID proof</span> <span class="badge light">Address proof</span> <span class="badge light">Salary slip</span> <span class="badge light">Bank statement</span>
+                <p style="margin:1rem 0 0"><a href="#apply" data-go="apply" class="btn">Continue to apply</a></p>
+              </div>
+            </div>
+          </section>
+
+          <section class="screen journey" data-id="apply" data-step="3">
+            <div class="toolbar"><h1 class="t" style="margin:0">Apply for a loan</h1><div class="btns"><span class="btn out sm">Back to home</span><span class="btn out sm">Start over</span><span class="btn out sm">Sign out</span></div></div>
+            <div class="stepper-slot"></div>
+            <div class="card">
+              <h2 class="s">Start your application</h2>
+              <p class="muted">We pre-filled the details from your guidance for <b>BankPilot Personal Loan</b>. Check them and create your draft application.</p>
+              <div class="row">
+                <div class="field"><label>Loan amount</label><input class="input" value="Rs. 8,00,000" readonly><div class="help">This product offers between Rs. 50,000 and Rs. 20,00,000.</div></div>
+                <div class="field"><label>Tenure (months)</label><input class="input" value="36" readonly><div class="help">Whole months, from 1 to 360.</div></div>
+              </div>
+              <div class="field"><label>Purpose (optional)</label><input class="input" value="I need funds for a home renovation" readonly></div>
+              <a href="#apply-error" data-go="apply-error" class="btn" style="margin-right:.5rem">Create application</a>
+              <span class="small muted">(See the next screen for a validation error, then the created application.)</span>
+            </div>
+          </section>
+
+          <section class="screen journey" data-id="apply-error" data-step="3">
+            <div class="toolbar"><h1 class="t" style="margin:0">Apply for a loan</h1><div class="btns"><span class="btn out sm">Back to home</span><span class="btn out sm">Start over</span><span class="btn out sm">Sign out</span></div></div>
+            <div class="stepper-slot"></div>
+            <div class="card">
+              <h2 class="s">Start your application</h2>
+              <p class="muted">Example of a validation error: the amount is outside the product range, so nothing is sent to the server.</p>
+              <div class="row">
+                <div class="field"><label>Loan amount</label><input class="input bad" value="Rs. 10" readonly><div class="err">Amount must be at least Rs. 50,000 for this product.</div></div>
+                <div class="field"><label>Tenure (months)</label><input class="input bad" value="12.5" readonly><div class="err">Tenure must be a whole number of months.</div></div>
+              </div>
+              <div class="field"><label>Purpose (optional)</label><input class="input" value="I need funds for a home renovation" readonly></div>
+              <span class="btn">Create application</span>
+              <p style="margin:1rem 0 0"><a href="#apply-created" data-go="apply-created"><b>After fixing the values →</b></a></p>
+            </div>
+          </section>
+
+          <section class="screen journey" data-id="apply-created" data-step="3">
+            <div class="toolbar"><h1 class="t" style="margin:0">Apply for a loan</h1><div class="btns"><span class="btn out sm">Back to home</span><span class="btn out sm">Start over</span><span class="btn out sm">Sign out</span></div></div>
+            <div class="stepper-slot"></div>
+            <div class="card">
+              <h2 class="s">Start your application</h2>
+              <div class="alert ok">Your application is created as <b>DRAFT</b>. It is not submitted yet.</div>
+              <dl class="det">
+                <dt>Application ID</dt><dd><code>98dfe369-8db8-4c95-8527-87fbb18944a0</code></dd>
+                <dt>Product</dt><dd>BankPilot Personal Loan (PL-001)</dd>
+                <dt>Amount</dt><dd>Rs. 8,00,000</dd>
+                <dt>Tenure</dt><dd>36 months</dd>
+                <dt>Purpose</dt><dd>I need funds for a home renovation</dd>
+                <dt>Created</dt><dd>Dec 9, 2026, 12:48:30 AM</dd>
+              </dl>
+              <a href="#documents" data-go="documents" class="btn">Continue to documents</a>
+            </div>
+          </section>
+
+          <section class="screen journey" data-id="documents" data-step="4">
+            <div class="toolbar"><h1 class="t" style="margin:0">Apply for a loan</h1><div class="btns"><span class="btn out sm">Back to home</span><span class="btn out sm">Start over</span><span class="btn out sm">Sign out</span></div></div>
+            <div class="stepper-slot"></div>
+            <div class="card">
+              <h2 class="s">Upload your documents</h2>
+              <p class="muted">Upload each required document. We check every file and flag anything that needs your attention.</p>
+              <h3 class="m">Required documents</h3>
+              <ul class="list">
+                <li>ID proof <span class="badge light">Not uploaded</span></li>
+                <li>Address proof <span class="badge light">Not uploaded</span></li>
+                <li>Salary slip <span class="badge light">Not uploaded</span></li>
+                <li>Bank statement <span class="badge light">Not uploaded</span></li>
+              </ul>
+              <div class="box">
+                <h3 class="m" style="margin-top:0">Add a document</h3>
+                <div class="row">
+                  <div class="field" style="flex:1 1 180px"><label>Document type</label><select class="input"><option>ID proof</option></select></div>
+                  <div class="field" style="flex:2 1 260px"><label>File</label><div class="file"><span>Choose File</span><span>No file chosen</span></div><div class="help">PDF, PNG or JPG, up to 10 MB.</div></div>
+                </div>
+                <div class="err" style="margin:-.5rem 0 .75rem">Choose a file to upload.  <span class="muted">(shown if you upload without a file)</span></div>
+                <span class="btn">Upload document</span>
+              </div>
+              <div class="alert warn"><b>Still to do</b><ul><li>Upload ID_PROOF</li><li>Upload ADDRESS_PROOF</li><li>Upload SALARY_SLIP</li><li>Upload BANK_STATEMENT</li></ul></div>
+              <p class="muted small" style="margin:0">Status: <b>DRAFT</b> · Upload the pending document so the officer can proceed.</p>
+              <p style="margin:1rem 0 0"><a href="#documents-partial" data-go="documents-partial"><b>After uploading salary slip and ID proof →</b></a></p>
+            </div>
+          </section>
+
+          <section class="screen journey" data-id="documents-partial" data-step="4">
+            <div class="toolbar"><h1 class="t" style="margin:0">Apply for a loan</h1><div class="btns"><span class="btn out sm">Back to home</span><span class="btn out sm">Start over</span><span class="btn out sm">Sign out</span></div></div>
+            <div class="stepper-slot"></div>
+            <div class="card">
+              <h2 class="s">Upload your documents</h2>
+              <h3 class="m">Required documents</h3>
+              <ul class="list">
+                <li>ID proof <span class="badge ok">Valid</span></li>
+                <li>Address proof <span class="badge light">Not uploaded</span></li>
+                <li>Salary slip <span class="badge warn">Needs review</span></li>
+                <li>Bank statement <span class="badge light">Not uploaded</span></li>
+              </ul>
+              <div class="box">
+                <h3 class="m" style="margin-top:0">Add a document</h3>
+                <div class="row">
+                  <div class="field" style="flex:1 1 180px"><label>Document type</label><select class="input"><option>Address proof</option></select></div>
+                  <div class="field" style="flex:2 1 260px"><label>File</label><div class="file"><span>Choose File</span><span>No file chosen</span></div><div class="help">PDF, PNG or JPG, up to 10 MB.</div></div>
+                </div>
+                <span class="btn">Upload document</span>
+              </div>
+              <h3 class="m">Uploaded documents</h3>
+              <ul class="list">
+                <li><span><b>Salary slip</b> <span class="muted">· sample-salary-slip-mismatch.pdf</span></span><span class="badge warn">Needs review</span><span class="issue">Income on payslip (85000) does not match bank statement credits (62000).</span></li>
+                <li><span><b>ID proof</b> <span class="muted">· sample-document.pdf</span></span><span class="badge ok">Valid</span></li>
+              </ul>
+              <div class="alert warn"><b>Still to do</b><ul><li>Upload ADDRESS_PROOF</li><li>Upload BANK_STATEMENT</li></ul></div>
+              <p class="muted small" style="margin:0">Status: <b>DRAFT</b> · Upload the pending document so the officer can proceed.</p>
+              <p style="margin:1rem 0 0"><a href="#documents-complete" data-go="documents-complete"><b>After uploading the remaining documents →</b></a></p>
+            </div>
+          </section>
+
+          <section class="screen journey" data-id="documents-complete" data-step="4">
+            <div class="toolbar"><h1 class="t" style="margin:0">Apply for a loan</h1><div class="btns"><span class="btn out sm">Back to home</span><span class="btn out sm">Start over</span><span class="btn out sm">Sign out</span></div></div>
+            <div class="stepper-slot"></div>
+            <div class="card">
+              <h2 class="s">Upload your documents</h2>
+              <h3 class="m">Required documents</h3>
+              <ul class="list">
+                <li>ID proof <span class="badge ok">Valid</span></li>
+                <li>Address proof <span class="badge ok">Valid</span></li>
+                <li>Salary slip <span class="badge warn">Needs review</span></li>
+                <li>Bank statement <span class="badge ok">Valid</span></li>
+              </ul>
+              <h3 class="m">Uploaded documents</h3>
+              <ul class="list">
+                <li><span><b>Salary slip</b> <span class="muted">· sample-salary-slip-mismatch.pdf</span></span><span class="badge warn">Needs review</span><span class="issue">Income on payslip (85000) does not match bank statement credits (62000).</span></li>
+                <li><span><b>ID proof</b> <span class="muted">· sample-document.pdf</span></span><span class="badge ok">Valid</span></li>
+                <li><span><b>Address proof</b> <span class="muted">· sample-document.pdf</span></span><span class="badge ok">Valid</span></li>
+                <li><span><b>Bank statement</b> <span class="muted">· sample-document.pdf</span></span><span class="badge ok">Valid</span></li>
+              </ul>
+              <div class="alert ok">All required documents are uploaded.</div>
+              <p class="muted small" style="margin:0">Status: <b>DRAFT</b> · Updated Dec 9, 2026, 12:55:10 AM</p>
+            </div>
+          </section>
+
+        </div>
+
+        <footer class="site-footer"><span>© 2026 Loan360 AI</span><span>Your session ends when you close this tab.</span></footer>
+      </div>
+
+      <aside class="note" id="note"></aside>
+    </div>
+  </div>
+</div>
+
+<div class="nav">
+  <button class="secondary" id="prev">← Previous</button>
+  <span class="hint">Use the list, the buttons, the arrow keys or click the blue buttons inside the screen.</span>
+  <button id="next">Next →</button>
+</div>
+
+<script>
+  // Order of screens = order of the walkthrough. `api` lists the backend calls behind each screen (see docs/flow.md).
+  const SCREENS = [
+    { id: 'login', group: 'Account', title: 'Sign in', act: 'Returning user',
+      text: 'A returning customer signs in. Both fields are required; a wrong password shows an error above the button.',
+      api: ['POST /auth/login → apiKey'] },
+    { id: 'signup', group: 'Account', title: 'Sign up', act: 'Act 1 · Onboard',
+      text: 'Priya creates a customer account. Phone must be in international format, the password is 8 to 72 bytes. A taken username returns an error.',
+      api: ['POST /auth/signup (userType: CUSTOMER)'] },
+    { id: 'mfa', group: 'Account', title: 'Two-step verification', act: 'Act 1 · Onboard',
+      text: 'Demo-only one-time code, shown on screen. The API key is stored for this browser tab only after the code is correct.',
+      api: ['(frontend only, no API call)'] },
+    { id: 'home', group: 'Account', title: 'Home', act: 'After sign-in',
+      text: 'Landing page after sign-in. Customers see “Apply for a loan”, which starts the step-by-step journey.',
+      api: [] },
+    { id: 'onboard', group: 'Loan journey', title: 'Step 1 · Onboard', act: 'Act 1 · Onboard',
+      text: 'Shows the profile created at sign-up, including the customer tier. The API key issued at sign-in is sent as x-api-key on every later call.',
+      api: ['GET /profiles/{profileId}'] },
+    { id: 'guidance', group: 'Loan journey', title: 'Step 2 · Guidance (form)', act: 'Act 2 · Get guidance',
+      text: 'Priya describes her need. Description is required (max 2000 characters); income and amount are optional whole-rupee amounts, typed as digits only and shown as Rs. 1,00,000.',
+      api: [] },
+    { id: 'guidance-result', group: 'Loan journey', title: 'Step 2 · Guidance (result)', act: 'Act 2 · Get guidance',
+      text: 'Suggested product, eligibility, estimated offer, the reasons and the documents required. The result feeds the next step.',
+      api: ['POST /loan-needs/analyze'] },
+    { id: 'apply', group: 'Loan journey', title: 'Step 3 · Apply (form)', act: 'Act 3 · Apply',
+      text: 'Amount, tenure and purpose are pre-filled from the offer. The product is the one suggested in the guidance.',
+      api: [] },
+    { id: 'apply-error', group: 'Loan journey', title: 'Step 3 · Apply (errors)', act: 'Act 3 · Apply',
+      text: 'Invalid input is caught in the browser: amount must be inside the product range, tenure must be a whole number from 1 to 360. Nothing is sent until it is fixed.',
+      api: [] },
+    { id: 'apply-created', group: 'Loan journey', title: 'Step 3 · Apply (created)', act: 'Act 3 · Apply',
+      text: 'A DRAFT application is created. It is not submitted yet. The form is replaced by a summary and the earlier steps become read-only.',
+      api: ['POST /loan-applications → 201 DRAFT'] },
+    { id: 'documents', group: 'Loan journey', title: 'Step 4 · Documents (start)', act: 'Act 4 · Documents',
+      text: 'Checklist of the documents this product requires. The first missing type is preselected. A file is required, must not be empty and must be 10 MB or less.',
+      api: ['GET /loan-applications/{applicationId}/status'] },
+    { id: 'documents-partial', group: 'Loan journey', title: 'Step 4 · Documents (partial)', act: 'Act 4 · Documents',
+      text: 'Salary slip and ID proof uploaded. The salary slip is flagged NEEDS_REVIEW for an income mismatch; address proof and bank statement are still pending.',
+      api: ['POST /loan-applications/{applicationId}/documents (multipart: documentType, file)', 'GET /loan-applications/{applicationId}/status'] },
+    { id: 'documents-complete', group: 'Loan journey', title: 'Step 4 · Documents (complete)', act: 'Act 4 · Documents',
+      text: 'Every required document is uploaded, so nothing is pending. The salary slip still shows the review flag. Submitting (act 6) is the next stage and is not part of this UI yet.',
+      api: ['POST /loan-applications/{applicationId}/documents', 'GET /loan-applications/{applicationId}/status'] },
+  ];
+
+  const STEPS = [
+    { n: 1, label: 'Onboard', hint: 'Your profile', first: 'onboard' },
+    { n: 2, label: 'Guidance', hint: 'Describe your need', first: 'guidance' },
+    { n: 3, label: 'Apply', hint: 'Create application', first: 'apply' },
+    { n: 4, label: 'Documents', hint: 'Upload documents', first: 'documents' },
+  ];
+  // Steps shown as completed on screens where the journey is further along than the step number alone implies.
+  const COMPLETE_STATE = { 'guidance-result': [1, 2], 'apply-created': [1, 2, 3], 'documents-complete': [1, 2, 3, 4] };
+
+  const byId = Object.fromEntries(SCREENS.map((s, i) => [s.id, i]));
+  const sections = Object.fromEntries([...document.querySelectorAll('.screen')].map(el => [el.dataset.id, el]));
+  let index = 0;
+
+  function reached(id, step) {
+    const s = sections[id];
+    const current = Number(s.dataset.step);
+    // A step is reachable once the previous one produced its result.
+    const maxReachable = { onboard: 2, guidance: 2, 'guidance-result': 3, apply: 3, 'apply-error': 3, 'apply-created': 4, documents: 4, 'documents-partial': 4, 'documents-complete': 4 }[id];
+    return { current, locked: step > maxReachable };
+  }
+
+  function completed(id, step) {
+    const explicit = COMPLETE_STATE[id];
+    if (explicit) return explicit.includes(step);
+    const current = Number(sections[id].dataset.step);
+    return step < current;
+  }
+
+  function buildSteppers() {
+    document.querySelectorAll('.journey').forEach(section => {
+      const id = section.dataset.id;
+      const ol = document.createElement('ol');
+      ol.className = 'stepper';
+      STEPS.forEach(step => {
+        const { current, locked } = reached(id, step.n);
+        const li = document.createElement('li');
+        const isCurrent = current === step.n;
+        const isDone = completed(id, step.n);
+        li.className = [isCurrent ? 'current' : '', isDone ? 'done' : '', locked ? 'locked' : ''].join(' ').trim();
+        li.innerHTML = '<span class="num">' + (isDone ? '✓' : step.n) + '</span><span><b>' + step.label + '</b><small>' + step.hint + '</small></span>';
+        if (!locked) { li.style.cursor = 'pointer'; li.addEventListener('click', () => show(byId[step.first] !== undefined ? byId[step.first] : index)); }
+        ol.appendChild(li);
+      });
+      section.querySelector('.stepper-slot').replaceWith(ol);
+    });
+  }
+
+  function buildToc() {
+    const toc = document.getElementById('toc');
+    let group = '';
+    SCREENS.forEach((s, i) => {
+      if (s.group !== group) {
+        group = s.group;
+        const h = document.createElement('h2'); h.textContent = group; toc.appendChild(h);
+      }
+      const b = document.createElement('button');
+      b.dataset.index = i;
+      b.innerHTML = '<span class="n">' + (i + 1) + '</span><span>' + s.title + '</span>';
+      b.addEventListener('click', () => show(i));
+      toc.appendChild(b);
+    });
+  }
+
+  function show(i, updateHash = true) {
+    index = Math.max(0, Math.min(SCREENS.length - 1, i));
+    const s = SCREENS[index];
+    Object.values(sections).forEach(el => el.classList.remove('active'));
+    sections[s.id].classList.add('active');
+    document.querySelectorAll('#toc button').forEach(b => b.classList.toggle('active', Number(b.dataset.index) === index));
+    document.getElementById('screen-title').textContent = s.title;
+    document.getElementById('screen-count').textContent = 'Screen ' + (index + 1) + ' of ' + SCREENS.length;
+    document.getElementById('note').innerHTML =
+      '<h3>' + s.act + '</h3><p>' + s.text + '</p>' +
+      (s.api.length ? '<h3>API</h3>' + s.api.map(a => '<code class="api">' + a + '</code>').join('') : '');
+    document.getElementById('prev').disabled = index === 0;
+    document.getElementById('next').disabled = index === SCREENS.length - 1;
+    if (updateHash) history.replaceState(null, '', '#' + s.id);
+    window.scrollTo({ top: 0 });
+  }
+
+  document.getElementById('prev').addEventListener('click', () => show(index - 1));
+  document.getElementById('next').addEventListener('click', () => show(index + 1));
+  document.addEventListener('keydown', e => {
+    if (e.key === 'ArrowRight') show(index + 1);
+    if (e.key === 'ArrowLeft') show(index - 1);
+  });
+  // Blue buttons and links inside the mocked screens move through the flow too.
+  document.getElementById('app').addEventListener('click', e => {
+    const link = e.target.closest('[data-go]');
+    if (link) { e.preventDefault(); show(byId[link.dataset.go]); }
+    else if (e.target.closest('a[data-noop]')) e.preventDefault();
+  });
+
+  buildSteppers();
+  buildToc();
+  const start = location.hash.slice(1);
+  show(start in byId ? byId[start] : 0, false);
+</script>
+</body>
+</html>
