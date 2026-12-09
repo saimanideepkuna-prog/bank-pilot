@@ -1,4 +1,5 @@
-import { Component, ElementRef, ViewChild, signal } from '@angular/core';
+import { Component, ElementRef, ViewChild, signal, inject } from '@angular/core';
+import { AssistantApiService, ChatHistoryEntry } from '../../core/assistant/assistant-api.service';
 
 export interface ChatMessage {
   from: 'user' | 'bot';
@@ -6,7 +7,7 @@ export interface ChatMessage {
 }
 
 const WELCOME =
-  'Hi, I am the Loan360 AI assistant. I can help with documents, eligibility, tracking your application and urgent requests.';
+  'Hi, I am the Loan360 AI assistant powered by GROQ. I can help with documents, eligibility, tracking your application and urgent requests.';
 
 /** Quick questions shown above the input. */
 export const SUGGESTIONS = [
@@ -154,6 +155,14 @@ export function replyTo(message: string): string {
         font-size: 0.72rem;
         padding: 0.4rem 0.9rem 0;
       }
+      .ai-typing {
+        animation: ai-pulse 1.4s ease-in-out infinite;
+        display: inline-block;
+      }
+      @keyframes ai-pulse {
+        0%, 100% { opacity: 0.3; }
+        50% { opacity: 1; }
+      }
       @media (max-width: 575.98px) {
         .ai-launcher {
           bottom: 1rem;
@@ -174,7 +183,7 @@ export function replyTo(message: string): string {
         <header class="ai-header d-flex justify-content-between align-items-center">
           <div>
             <div id="ai-title" class="ai-title">Loan360 AI assistant</div>
-            <div class="ai-subtitle">Demo: answers are scripted for now</div>
+            <div class="ai-subtitle">Powered by GROQ AI</div>
           </div>
           <button type="button" class="btn btn-sm btn-light" aria-label="Close assistant" (click)="toggle()">&times;</button>
         </header>
@@ -182,6 +191,11 @@ export function replyTo(message: string): string {
         <div #messagesBox class="ai-messages" aria-live="polite">
           @for (message of messages(); track $index) {
             <div [class]="'ai-bubble ' + (message.from === 'bot' ? 'is-bot' : 'is-user')">{{ message.text }}</div>
+          }
+          @if (loading()) {
+            <div class="ai-bubble is-bot">
+              <span class="ai-typing">●●●</span>
+            </div>
           }
         </div>
 
@@ -201,7 +215,7 @@ export function replyTo(message: string): string {
             [value]="draft()"
             (input)="draft.set($any($event.target).value)"
           />
-          <button type="submit" class="btn btn-primary" [disabled]="!draft().trim()">Send</button>
+          <button type="submit" class="btn btn-primary" [disabled]="!draft().trim() || loading()">Send</button>
         </form>
         <p class="ai-footer-note mb-2">Do not share passwords or account numbers here.</p>
       </section>
@@ -219,10 +233,13 @@ export function replyTo(message: string): string {
   `,
 })
 export class AssistantComponent {
+  private readonly assistantApi = inject(AssistantApiService);
+
   readonly suggestions = SUGGESTIONS;
   readonly open = signal(false);
   readonly draft = signal('');
   readonly messages = signal<ChatMessage[]>([{ from: 'bot', text: WELCOME }]);
+  readonly loading = signal(false);
 
   @ViewChild('messagesBox') private messagesBox?: ElementRef<HTMLElement>;
 
@@ -244,11 +261,40 @@ export class AssistantComponent {
   }
 
   private post(text: string): void {
-    this.messages.update((list) => [
-      ...list,
-      { from: 'user', text },
-      { from: 'bot', text: replyTo(text) },
-    ]);
+    // Add user message
+    this.messages.update((list) => [...list, { from: 'user', text }]);
+    this.scrollToBottom();
+
+    // Set loading state
+    this.loading.set(true);
+
+    // Build history for API (exclude system welcome message)
+    const history: ChatHistoryEntry[] = this.messages()
+      .slice(1) // Skip welcome message
+      .map((msg) => ({
+        role: msg.from === 'user' ? 'user' : 'assistant',
+        content: msg.text,
+      })) as ChatHistoryEntry[];
+
+    // Call API
+    this.assistantApi.chat({ message: text, history }).subscribe({
+      next: (response) => {
+        this.messages.update((list) => [...list, { from: 'bot', text: response.reply }]);
+        this.loading.set(false);
+        this.scrollToBottom();
+      },
+      error: (error) => {
+        console.error('Assistant API error:', error);
+        const errorMessage =
+          'Sorry, I am temporarily unavailable. Please try again in a moment or use the quick questions below.';
+        this.messages.update((list) => [...list, { from: 'bot', text: errorMessage }]);
+        this.loading.set(false);
+        this.scrollToBottom();
+      },
+    });
+  }
+
+  private scrollToBottom(): void {
     queueMicrotask(() => {
       const box = this.messagesBox?.nativeElement;
       if (box) {
