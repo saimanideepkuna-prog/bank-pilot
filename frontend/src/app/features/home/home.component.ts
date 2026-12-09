@@ -1,5 +1,5 @@
 import { Component, inject } from '@angular/core';
-import { Router } from '@angular/router';
+import { Router, RouterLink } from '@angular/router';
 
 import { ProfileType } from '../../core/auth/auth.models';
 import { AuthService } from '../../core/auth/auth.service';
@@ -10,7 +10,7 @@ import { SiteHeaderComponent } from '../../shared/layout/site-header.component';
 @Component({
   selector: 'app-home',
   standalone: true,
-  imports: [SiteHeaderComponent, SiteFooterComponent],
+  imports: [RouterLink, SiteHeaderComponent, SiteFooterComponent],
   template: `
     <app-site-header />
 
@@ -26,7 +26,13 @@ import { SiteHeaderComponent } from '../../shared/layout/site-header.component';
               <p class="mb-4">Profile type: <strong>{{ profileTypeLabel(session.profileType) }}</strong></p>
             }
           }
-          <button type="button" class="btn btn-outline-primary" (click)="logout()">Sign out</button>
+          <div class="d-flex flex-wrap gap-2">
+            @if (auth.session()?.userType === 'CUSTOMER') {
+              <a routerLink="/loan" class="btn btn-primary">Apply for a loan</a>
+              <a routerLink="/notifications" class="btn btn-outline-primary">View notifications</a>
+            }
+            <button type="button" class="btn btn-outline-secondary" (click)="logout()">Sign out</button>
+          </div>
         </section>
       </div>
     </main>

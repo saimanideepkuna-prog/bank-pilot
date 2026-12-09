@@ -9,8 +9,10 @@ import { RouterLink } from '@angular/router';
   template: `
     <header class="bp-site-header py-3">
       <div class="container d-flex align-items-center justify-content-between">
-        <a class="bp-brand" routerLink="/login">BankPilot</a>
-        <span class="bp-brand-tagline d-none d-sm-inline">Loans, applications and officer consultations</span>
+        <a class="bp-brand" routerLink="/login" aria-label="Loan360 AI home">
+          <img class="bp-brand-logo" src="loan360-ai-logo.png" alt="Loan360 AI" height="40">
+        </a>
+        <span class="bp-brand-tagline d-none d-sm-inline">360° Visibility | AI-Powered Lending Intelligence.</span>
       </div>
     </header>
   `,

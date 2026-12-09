@@ -17,8 +17,8 @@ public class OpenApiConfig {
     @Bean
     public OpenAPI bankPilotOpenApi() {
         return new OpenAPI()
-                .info(new Info().title("BankPilot - Auth API").version("1.0.0")
-                        .description("Issues the API key required by every other BankPilot API (x-api-key header)."))
+                .info(new Info()                .title("Loan360 AI - Auth API").version("1.0.0")
+                                        .description("Issues the API key required by every other Loan360 AI API (x-api-key header)."))
                 .addServersItem(new Server().url("/api/v1").description("Local demo server"))
                 .components(new Components().addSecuritySchemes(API_KEY_SCHEME,
                         new SecurityScheme().type(SecurityScheme.Type.APIKEY)
