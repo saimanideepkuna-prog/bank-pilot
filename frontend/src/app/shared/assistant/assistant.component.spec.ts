@@ -1,3 +1,5 @@
+import { provideHttpClient } from '@angular/common/http';
+import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 
 import { AssistantComponent, replyTo } from './assistant.component';
@@ -34,15 +36,23 @@ describe('replyTo', () => {
 
 describe('AssistantComponent', () => {
   let fixture: ComponentFixture<AssistantComponent>;
+  let httpMock: HttpTestingController;
 
   const el = (): HTMLElement => fixture.nativeElement as HTMLElement;
   const launcher = (): HTMLButtonElement => el().querySelector<HTMLButtonElement>('button.ai-launcher')!;
+  const chatRequest = () => httpMock.expectOne((req) => req.url.endsWith('/api/v1/assistant/chat'));
 
   beforeEach(async () => {
-    await TestBed.configureTestingModule({ imports: [AssistantComponent] }).compileComponents();
+    await TestBed.configureTestingModule({
+      imports: [AssistantComponent],
+      providers: [provideHttpClient(), provideHttpClientTesting()],
+    }).compileComponents();
+    httpMock = TestBed.inject(HttpTestingController);
     fixture = TestBed.createComponent(AssistantComponent);
     fixture.detectChanges();
   });
+
+  afterEach(() => httpMock.verify());
 
   it('shows a launcher button in the page with an accessible label', () => {
     expect(launcher()).toBeTruthy();
@@ -68,7 +78,7 @@ describe('AssistantComponent', () => {
     expect(el().querySelector('.ai-bubble.is-bot')).toBeTruthy();
   });
 
-  it('answers a typed question', () => {
+  it('sends a typed question and shows the reply', () => {
     launcher().click();
     fixture.detectChanges();
     fixture.componentInstance.draft.set('What documents do I need?');
@@ -77,8 +87,35 @@ describe('AssistantComponent', () => {
 
     const user = el().querySelector('.ai-bubble.is-user');
     expect(user?.textContent).toContain('What documents do I need?');
-    expect(el().textContent).toContain('salary slip');
     expect(fixture.componentInstance.draft()).toBe('');
+
+    chatRequest().flush({ reply: 'Upload your salary slip and bank statement.' });
+    fixture.detectChanges();
+    expect(el().textContent).toContain('Upload your salary slip');
+  });
+
+  it('renders a markdown table reply as plain readable items, without pipes or asterisks', () => {
+    launcher().click();
+    fixture.detectChanges();
+    fixture.componentInstance.draft.set('What is the rate?');
+    fixture.componentInstance.send();
+
+    chatRequest().flush({
+      reply: [
+        '| Typical Personal-Loan Rate (approx.) | Notes |',
+        '|---|---|',
+        '| **10% – 12% per annum** | For borrowers with a strong credit score. |',
+      ].join('\n'),
+    });
+    fixture.detectChanges();
+
+    const bots = el().querySelectorAll('.ai-bubble.is-bot.ai-reply');
+    const bot = bots[bots.length - 1];
+    expect(bot).toBeTruthy();
+    expect(bot?.querySelectorAll('li').length).toBe(1);
+    expect(bot?.querySelector('li strong')?.textContent).toContain('10% – 12% per annum');
+    expect(bot?.textContent).not.toContain('|');
+    expect(bot?.textContent).not.toContain('**');
   });
 
   it('ignores an empty question', () => {
@@ -93,6 +130,17 @@ describe('AssistantComponent', () => {
     const chip = el().querySelector<HTMLButtonElement>('.ai-chip');
     chip?.click();
     fixture.detectChanges();
+    chatRequest().flush({ reply: 'Done.' });
     expect(fixture.componentInstance.messages().length).toBe(3);
+  });
+
+  it('shows a friendly message when the assistant is unavailable', () => {
+    launcher().click();
+    fixture.detectChanges();
+    fixture.componentInstance.draft.set('Hi');
+    fixture.componentInstance.send();
+    chatRequest().flush('error', { status: 503, statusText: 'Service Unavailable' });
+    fixture.detectChanges();
+    expect(el().textContent).toContain('temporarily unavailable');
   });
 });
