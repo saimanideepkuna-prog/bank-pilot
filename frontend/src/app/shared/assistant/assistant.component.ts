@@ -1,5 +1,6 @@
 import { Component, ElementRef, ViewChild, signal, inject } from '@angular/core';
 import { AssistantApiService, ChatHistoryEntry } from '../../core/assistant/assistant-api.service';
+import { formatReply } from './reply-format';
 
 export interface ChatMessage {
   from: 'user' | 'bot';
@@ -114,17 +115,30 @@ export function replyTo(message: string): string {
         margin-bottom: 0.6rem;
         max-width: 85%;
         padding: 0.55rem 0.8rem;
-        white-space: pre-wrap;
       }
       .ai-bubble.is-bot {
         background: #fff;
         border: 1px solid var(--bp-border);
         color: var(--bp-text);
       }
+      .ai-reply p {
+        margin: 0 0 0.45rem;
+      }
+      .ai-reply p:last-child {
+        margin-bottom: 0;
+      }
+      .ai-reply ul {
+        margin: 0 0 0.45rem;
+        padding-left: 1.1rem;
+      }
+      .ai-reply li {
+        margin-bottom: 0.3rem;
+      }
       .ai-bubble.is-user {
         background: var(--bp-primary);
         color: #fff;
         margin-left: auto;
+        white-space: pre-wrap;
       }
       .ai-suggestions {
         border-top: 1px solid var(--bp-border);
@@ -190,7 +204,39 @@ export function replyTo(message: string): string {
 
         <div #messagesBox class="ai-messages" aria-live="polite">
           @for (message of messages(); track $index) {
-            <div [class]="'ai-bubble ' + (message.from === 'bot' ? 'is-bot' : 'is-user')">{{ message.text }}</div>
+            @if (message.from === 'bot') {
+              <div class="ai-bubble is-bot ai-reply">
+                @for (block of formatReply(message.text); track $index) {
+                  @if (block.kind === 'paragraph') {
+                    <p>
+                      @for (run of block.runs; track $index) {
+                        @if (run.bold) {
+                          <strong>{{ run.text }}</strong>
+                        } @else {
+                          <span>{{ run.text }}</span>
+                        }
+                      }
+                    </p>
+                  } @else {
+                    <ul>
+                      @for (item of block.items; track $index) {
+                        <li>
+                          @for (run of item; track $index) {
+                            @if (run.bold) {
+                              <strong>{{ run.text }}</strong>
+                            } @else {
+                              <span>{{ run.text }}</span>
+                            }
+                          }
+                        </li>
+                      }
+                    </ul>
+                  }
+                }
+              </div>
+            } @else {
+              <div class="ai-bubble is-user">{{ message.text }}</div>
+            }
           }
           @if (loading()) {
             <div class="ai-bubble is-bot">
@@ -240,6 +286,7 @@ export class AssistantComponent {
   readonly draft = signal('');
   readonly messages = signal<ChatMessage[]>([{ from: 'bot', text: WELCOME }]);
   readonly loading = signal(false);
+  readonly formatReply = formatReply;
 
   @ViewChild('messagesBox') private messagesBox?: ElementRef<HTMLElement>;
 
